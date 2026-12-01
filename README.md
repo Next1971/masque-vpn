@@ -5,7 +5,7 @@
 
 Self-hosted MASQUE CONNECT-IP VPN: your VPS, your certificate authority, one profile per device. HTTP/3 over QUIC (UDP) is the normal transport; HTTP/2 over TCP is available on the same port number. VPN access requires a valid client certificate.
 
-Clients: Android, Android TV, Windows, and iOS 2.2.0 via TestFlight by 7 December 2026 (the published TestFlight build stays 2.1.1 until then). No IPA is attached to GitHub Releases.
+Clients: Android, Android TV, Windows, and iOS 2.2.0 via TestFlight by 17 December 2026 (the published TestFlight build stays 2.1.1 until then). No IPA is attached to GitHub Releases.
 
 Experimental software, not a commercial VPN service or an independently security-audited product. No guarantee of bypassing any particular firewall.
 
