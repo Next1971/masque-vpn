@@ -20,6 +20,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.26.1"
+          cache-dependency-path: android/go-src/masque-vpn/go.sum
 
       - name: Build server
         working-directory: android/go-src/masque-vpn
@@ -55,6 +56,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.26.1"
+          cache-dependency-path: windows/go.sum
 
       - uses: msys2/setup-msys2@v2
         with:
@@ -129,6 +131,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.26.1"
+          cache-dependency-path: android/go-src/masque-vpn/go.sum
 
       - uses: actions/setup-java@v6
         with:
@@ -186,6 +189,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.26.1"
+          cache-dependency-path: android/go-src/masque-vpn/go.sum
 
       - name: Go tests (mobile bridge)
         working-directory: android/go-src/masque-vpn
