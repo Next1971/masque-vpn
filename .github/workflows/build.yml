@@ -42,9 +42,9 @@ jobs:
         working-directory: android/go-src/masque-vpn
         run: go vet ./...
 
-      - name: Test core and mobile bridge
+      - name: Test
         working-directory: android/go-src/masque-vpn
-        run: go test ./internal/clientcore ./mobile
+        run: go test ./...
 
   windows-build:
     name: Windows client
@@ -95,13 +95,14 @@ jobs:
           go build -v -ldflags "-H windowsgui" -o dist/masque-gui.exe ./cmd/vpn-gui
           go build -v -ldflags "-H windowsgui" -o dist/masque-setup.exe ./cmd/vpn-setup
 
-      - name: Vet
+      - name: Test and vet
         working-directory: windows
         env:
           CGO_ENABLED: "1"
         run: |
           $env:PATH = "C:\msys64\mingw64\bin;" + $env:PATH
-          go test ./internal/vpssetup
+          # ./internal/... skips the Fyne GUI packages, which need cgo and have no tests.
+          go test ./internal/...
           go vet ./...
 
       - name: Install WiX
