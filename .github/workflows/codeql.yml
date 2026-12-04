@@ -91,6 +91,10 @@ jobs:
       uses: actions/setup-go@v7
       with:
         go-version: "1.26.1"
+        # Same files as the Android job in build.yml, so both share one gomobile cache.
+        cache-dependency-path: |
+          android/go-src/masque-vpn/go.sum
+          android/app/build.gradle.kts
     - name: Check Go version
       if: matrix.language == 'java-kotlin'
       run: go version

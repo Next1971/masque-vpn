@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.26.1"
+          cache-dependency-path: android/go-src/masque-vpn/go.sum
 
       - name: Require signing secrets
         env:
