@@ -22,6 +22,7 @@ Transport hardening on the server and in the shared client core. Ships as v2.3.0
 - **No CA name in the handshake.** The server asks for a client certificate without naming the private CA on UDP or TCP, so the CA's name is no longer broadcast to the network.
 - **A CA name of its own per installation:** `gen-config.sh --ca-name` (default `<host> CA`), `install.sh` `MASQUE_CA_NAME`. Before, every installation called its CA `MASQUE-Internal-CA`.
 - `gen-config.sh` checks that `--ech-config` is an ECH config and prints the public name in its summary, also when it only issues clients.
+- `install.sh` allows traffic arriving on the tunnel interface when ufw is present. Before, the default deny policy dropped what a client sent to the server's own tunnel address, such as a ping to `fd00:8::1`; forwarded traffic was not affected. Existing installations need `ufw allow in on masque0` once.
 
 ### Compatibility
 
