@@ -64,6 +64,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// Last time the extension was actually running. A big gap means iOS froze
     /// the process in sleep and QUIC/TCP keepalives did not go out.
     private var lastAlive = Date()
+    /// Last datagram or TLS record the server sent. Read from the NE session
+    /// queues, so it is guarded.
+    private var serverPacketLock = NSLock()
+    private var lastServerPacket = Date.distantPast
+    /// QUIC keepalive is 15s on both ends, so a live path delivers something
+    /// at least that often.
+    private static let serverSilenceLimit: TimeInterval = 25
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         // A Packet Tunnel is jetsam-killed around 15 MB. Cap the Go heap before
@@ -801,6 +808,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             self.tcpDeliverQueue.async { [weak self] in
                 if let payload {
                     stream.deliver(payload)
+                    self?.noteServerPacket()
                 }
                 self?.workQueue.async {
                     guard let self else { return }
@@ -948,6 +956,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             self.pathClosedRetries = 0
             self.reconnecting = false
             self.forwarding = true
+            self.noteServerPacket()
             self.udpWriteErrorLogged = false
             self.tcpWriteErrorLogged = false
             // Cellular keeps flipping defaultPath for several seconds after
@@ -998,6 +1007,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             guard let self else { return }
             for d in datagrams ?? [] where !d.isEmpty {
                 pipe.deliver(d)
+                self.noteServerPacket()
             }
             guard let readErr else { return }
             let text = readErr.localizedDescription.lowercased()
@@ -1354,6 +1364,18 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         return msg
     }
 
+    private func noteServerPacket() {
+        serverPacketLock.lock()
+        lastServerPacket = Date()
+        serverPacketLock.unlock()
+    }
+
+    private func sinceLastServerPacket() -> TimeInterval {
+        serverPacketLock.lock()
+        defer { serverPacketLock.unlock() }
+        return -lastServerPacket.timeIntervalSinceNow
+    }
+
     private func startPingTimer() {
         // writeQueue is stuck inside readPacket for the whole session, so a
         // timer there never fires and traffic counters stay at zero.
@@ -1369,6 +1391,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             self.workQueue.async {
                 guard !self.stopping, self.everDialed, !self.reconnecting else { return }
                 guard Date() > self.ignorePathChangesUntil else { return }
+                // A Wi-Fi drop that leaves the socket "ready" reports no error,
+                // and the RTT above is a cached value that stays non-zero. What
+                // a live path does deliver is the server's keepalive: silence
+                // longer than two of them means the session is black-holed,
+                // and QUIC would only give up after its 3-minute idle timeout.
+                let pathReady = self.udpSession?.state == .ready || self.tcpConnection?.state == .connected
+                if pathReady, self.sinceLastServerPacket() >= Self.serverSilenceLimit {
+                    self.zeroRTTTicks = 0
+                    self.scheduleReconnect("no packets from the server for \(Int(Self.serverSilenceLimit))s")
+                    return
+                }
                 if ms > 0 {
                     self.zeroRTTTicks = 0
                     return

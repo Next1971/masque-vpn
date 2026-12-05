@@ -32,6 +32,11 @@ Transport hardening on the server and in the shared client core. Ships as v2.3.0
 - ECH changes the ClientHello's fingerprint and can show the network a name other than the server's: the public name is the server's own domain unless `--ech-name` names another one, and the generator refuses Cloudflare's. With the default, nothing is hidden that was not visible before, and a client that falls back to plain TLS shows the name in clear.
 - A fresh installation is not an upgrade. Replacing the CA, as on any reinstall, invalidates the profiles issued before.
 
+### Fixed
+
+- **iOS reconnects when the server goes silent.** After a Wi-Fi drop that left the socket looking ready, the app waited for the QUIC idle timeout of three minutes, because its watchdog looked at a cached RTT that stays non-zero. It now also watches for the server's packets: 25 seconds without one, with two keepalives expected in that time, is a reconnect. Android had its own data-plane watch since v2.2.0; Windows reconnects on the connection error.
+- `install.sh` and the setup helper download the v2.3.0 server by default when no binary is supplied (was v2.1.0).
+
 ## [v2.2.0] - 2026-11-28
 
 **GitHub Latest. Client-only.** Replaces Latest [v2.1.3](https://github.com/Next1971/masque-vpn/releases/tag/v2.1.3) for Android phone, Android TV, and Windows, and attaches `masque-setup.exe` again. The published **server stays v2.1.0** — do not replace the VPS binary for this release. iOS 2.2.0 ships through TestFlight by 7 December 2026. No IPA in this drop.
