@@ -1,11 +1,14 @@
 """Resize branding masters into Android mipmaps, TV banner, notification glyph, and Windows ICO."""
+import os
 from pathlib import Path
 
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = Path(__file__).resolve().parent
-ASSETS = Path(r"C:\Users\nextx\.cursor\projects\d-Masque\assets")
+# Masters may sit outside the tree: point MASQUE_BRANDING_ASSETS at that folder.
+# The branding folder is always tried as well.
+ASSETS = Path(os.environ["MASQUE_BRANDING_ASSETS"]) if os.environ.get("MASQUE_BRANDING_ASSETS") else SRC
 
 def load(name: str) -> Image.Image:
     for base in (ASSETS, SRC):
