@@ -36,7 +36,7 @@ Also attach review.zip (review.masque). Save it to Files on the review device.
 Demo host: 144.31.19.23 UDP 443 (IPv4). One profile per device.
 
 4) External services
-- User’s own MASQUE server (this review: 144.31.19.23)
+- User’s own MASQUE server (this review: )
 - iOS Packet Tunnel (Apple API)
 - Demo profile DNS: 1.1.1.1 (tunnel resolver only)
 
