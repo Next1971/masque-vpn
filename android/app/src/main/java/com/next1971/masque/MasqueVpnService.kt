@@ -175,6 +175,7 @@ class MasqueVpnService : VpnService() {
             caPath = prof.caPath
             certPath = prof.certPath
             keyPath = prof.keyPath
+            echPath = prof.echPath
             mtu = ProfileStore.mtu(this@MasqueVpnService).toLong()
             transport = ProfileStore.transport(this@MasqueVpnService)
             altPort = prof.altPort.toLong()

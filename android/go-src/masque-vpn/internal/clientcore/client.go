@@ -105,6 +105,15 @@ func buildTLSConfig(p *Profile) (*tls.Config, error) {
 		}
 		tlsConf.Certificates = []tls.Certificate{clientCert}
 	}
+	if p.ECH != "" {
+		list, err := echConfigList(p.ECH)
+		if err != nil {
+			return nil, fmt.Errorf("profile: [tls].ech: %w", err)
+		}
+		// ECH is TLS 1.3 only, which both transports use anyway.
+		tlsConf.MinVersion = tls.VersionTLS13
+		tlsConf.EncryptedClientHelloConfigList = list
+	}
 	return tlsConf, nil
 }
 
@@ -118,6 +127,10 @@ func buildTLSConfig(p *Profile) (*tls.Config, error) {
 // address must be known before the interface is created): call Connect with
 // dev=nil, read s.AssignedPrefixes, build the platform TUN with that address,
 // then s.AttachTUN(dev) before s.Run(ctx).
+//
+// QUIC starts at once, on version 2 and with ECH when the profile has it.
+// What else is opened, and when, is dialCandidates: no reachability probe
+// is sent first.
 func Connect(ctx context.Context, p *Profile, dev tun.Device) (*Session, error) {
 	return ConnectWithPacketConn(ctx, p, dev, nil)
 }
@@ -137,11 +150,19 @@ func ConnectWithTCPConn(ctx context.Context, p *Profile, dev tun.Device, conn ne
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
+	tlsConf, err := buildTLSConfig(p)
+	if err != nil {
+		return nil, err
+	}
 	dialAddr := p.Server
 	if addr := conn.RemoteAddr(); addr != nil && addr.String() != "" {
 		dialAddr = addr.String()
 	}
-	return connectTCPAddr(ctx, p, dev, dialAddr, conn)
+	link, err := openTCPLink(ctx, p, tlsConf, dialAddr, conn)
+	if err != nil {
+		return nil, err
+	}
+	return link.session(ctx, p, dev)
 }
 
 // ConnectWithPacketConn is Connect with an optional PacketConn. iOS passes a
@@ -156,11 +177,6 @@ func ConnectWithPacketConn(ctx context.Context, p *Profile, dev tun.Device, pc n
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
-	mode := TransportMode(p.Transport)
-	if mode == "tcp" {
-		log.Printf("transport tcp; opening TCP")
-		return connectTCP(ctx, p, dev)
-	}
 	addrs, err := resolveDialAddrsCtx(ctx, p.Server, p.AltPort)
 	if err != nil {
 		return nil, fmt.Errorf("resolve server %q: %w", p.Server, err)
@@ -171,44 +187,22 @@ func ConnectWithPacketConn(ctx context.Context, p *Profile, dev tun.Device, pc n
 		return nil, err
 	}
 
-	// iOS supplies one UDP session aimed at the profile port — no second socket.
-	// Android probes UDP itself. Automatic mode opens TCP when that probe is silent.
-	if pc == nil {
-		up, err := udpReachable(ctx, p)
-		if err != nil {
-			return nil, err
-		}
-		if !up {
-			if mode == "udp" {
-				return nil, fmt.Errorf("UDP %s did not answer", p.Server)
-			}
-			log.Printf("UDP %s did not answer; opening TCP", p.Server)
-			return connectTCP(ctx, p, dev)
-		}
-	}
+	// iOS supplies one UDP session aimed at the profile port. It carries one
+	// QUIC connection: a second version would need a second socket, and iOS
+	// owns TCP via ConnectWithTCPConn, so neither is raced here.
 	if pc != nil {
-		udpAddr := addrs[0]
-		leg := &quicLeg{packetConn: pc, ownUDP: false, addr: udpAddr.String()}
-		if err := leg.dial(ctx, udpAddr, tlsConf); err != nil {
-			// iOS owns TCP via createTCPConnection. A BSD dial from here
-			// never leaves the Packet Tunnel on the physical path.
+		leg := &quicLeg{packetConn: pc, ownUDP: false, addr: addrs[0].String()}
+		if err := leg.dial(ctx, addrs[0], tlsConf, quicVersions); err != nil {
 			return nil, err
 		}
 		return finishCONNECTIP(ctx, p, leg, dev)
 	}
 
-	if len(addrs) == 1 {
-		leg, err := listenAndDialQUIC(ctx, p, addrs[0], tlsConf)
-		if err != nil {
-			return nil, err
-		}
-		return finishCONNECTIP(ctx, p, leg, dev)
-	}
-	leg, err := raceQUIC(ctx, p, addrs, tlsConf)
+	t, err := raceDials(ctx, connectDials(TransportMode(p.Transport), p, addrs, tlsConf))
 	if err != nil {
 		return nil, err
 	}
-	return finishCONNECTIP(ctx, p, leg, dev)
+	return t.session(ctx, p, dev)
 }
 
 // AttachTUN binds a TUN device to a session that was created with dev=nil
@@ -409,12 +403,16 @@ const (
 	quicMaxIdleTimeout  = 3 * time.Minute
 )
 
-func newQUICConfig() *quic.Config {
+// newQUICConfig is the QUIC configuration of a dial. versions is the
+// preference order: the first opens the connection, the others follow a
+// Version Negotiation.
+func newQUICConfig(versions []quic.Version) *quic.Config {
 	return &quic.Config{
 		EnableDatagrams:      true,
 		InitialPacketSize:    1350,
 		KeepAlivePeriod:      quicKeepAlivePeriod,
 		MaxIdleTimeout:       quicMaxIdleTimeout,
 		HandshakeIdleTimeout: 15 * time.Second,
+		Versions:             versions,
 	}
 }

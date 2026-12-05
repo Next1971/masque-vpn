@@ -9,6 +9,9 @@ any particular firewall.
 
 - The tunnel is standard HTTP/3 CONNECT-IP (RFC 9484) over QUIC, with HTTP/2
   over TCP as a fallback on the same port number.
+- Not yet released, in the source tree: the ClientHello can be encrypted with
+  ECH, QUIC version 2 is tried first, there is no probe before the handshake,
+  and the server can use a public certificate and show a website to visitors.
 - The project uses no custom obfuscation layer and no active attacks against
   censorship systems.
 - Whether it works on a given network depends on that network's blocking
@@ -30,21 +33,58 @@ throttling, or blocking all QUIC. These are not covered by that research.
 
 ## How MASQUE VPN is built
 
-- **QUIC and HTTP/3** through `quic-go`.
+- **QUIC and HTTP/3** through `quic-go`. In the source tree the client offers
+  QUIC version 2 first and starts a version 1 dial one second later.
 - **CONNECT-IP** through `connect-ip-go`.
 - **Mutual TLS** with a private CA. Every VPN session needs a valid client
-  certificate.
-- **Transport selection** on Android, Android TV, and Windows:
-  Automatic, UDP only, or TCP only. Automatic falls back to TCP when UDP is
-  not answered.
+  certificate. The server asks for it without naming the CA.
+- **Encrypted Client Hello (ECH)**, in the source tree, when the profile
+  carries the server's ECH config. On both transports the ClientHello is split
+  in a half a middlebox can read and an encrypted half. The readable half
+  shows the public name of the config and ordinary parameters (ALPN, key
+  shares); the encrypted half holds the server name the handshake is really
+  for. The config travels in the profile, not in DNS. The public name is
+  always a domain of the server's own; the generator refuses Cloudflare's.
+- **Transport selection** on Android, Android TV, and Windows: Automatic,
+  UDP only, or TCP only. Automatic starts QUIC at once and adds TCP after
+  1.2 seconds; the first handshake to finish wins.
 - **Configurable MTU** (default 1340). Some paths drop larger UDP packets; see
   the [roadmap](ROADMAP.md) for one measured example.
 - **Optional alternate port** and documented port redirects.
+- **Optional public certificate and cover site**, in the source tree. The
+  server can use a Let's Encrypt certificate, and every TCP request that is
+  not a VPN session can be answered by a website on the same host.
 
 The traffic is ordinary QUIC/HTTP/3 or HTTP/2 over TLS. That may make it harder
 to distinguish by protocol alone than a dedicated VPN handshake, but this has
 not been independently verified, and a network that blocks all QUIC or all
 traffic to your VPS will block it.
+
+## What the network sees
+
+Measured on 4 December 2026 between a Windows PC and a server built from this
+tree, with a packet capture on the server. This is one path and one build.
+
+- The first datagram of a session is a QUIC version 2 packet carrying the
+  ClientHello, padded to at least 1200 bytes (1350 in this capture). Nothing
+  is sent before it: the probe datagrams that clients used to send from a
+  fresh socket are gone.
+- Without ECH the ClientHello is in clear: the server name, ALPN `h3` on UDP
+  or `h2` on TCP, the key shares, and the rest.
+- With ECH the readable half of the ClientHello carries the ECH extension,
+  the public name as its one server name, ALPN, and the key shares. The
+  encrypted half holds the real server name and the same parameters again.
+- When the server rejects the config, the client sends a second ClientHello
+  without ECH about 80 ms after the first one.
+- On TCP the ClientHello is the TLS 1.3 one of a Go client, with or without
+  the ECH extension. On both transports the client certificate follows in the
+  next flight, inside Handshake packets.
+
+So ECH changes the fingerprint of the ClientHello and can show the network a
+name other than the one in the server's certificate. With the default public
+name, the server's own domain, it hides nothing that was not visible before,
+and a client that falls back to plain TLS shows the same name in clear. No
+claim is made that any of this defeats a particular censor.
 
 ## What the server reveals
 

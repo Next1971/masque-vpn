@@ -33,6 +33,9 @@ type tcpConnect struct {
 	router         *Router
 	mtu            int
 	live           *sessionIndex
+	// cover answers requests that do not open a tunnel: a reverse-proxied
+	// site when tls.cover_proxy is set, else nil for the built-in page.
+	cover http.Handler
 }
 
 func (h tcpConnect) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -41,7 +44,7 @@ func (h tcpConnect) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if tunnelRequest(r) {
 			log.Printf("TCP site instead of tunnel from %s", r.RemoteAddr)
 		}
-		serveCover(w)
+		h.serveCover(w, r)
 		return
 	}
 	log.Printf("TCP client authenticated via mTLS: CN=%s", cn)
@@ -110,6 +113,21 @@ func (h tcpConnect) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// serveCover is what a visitor sees: the proxied site, or the page.
+func (h tcpConnect) serveCover(w http.ResponseWriter, r *http.Request) {
+	if h.cover == nil {
+		serveCover(w)
+		return
+	}
+	if r.Method == http.MethodConnect {
+		// Not the VPN's CONNECT, and not something a web server forwards.
+		w.Header().Set("Allow", "GET, HEAD")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	h.cover.ServeHTTP(w, r)
+}
+
 // tunnelRequest is the MASQUE HTTP/2 CONNECT-IP call. Anything else is a
 // site visit or a probe and is answered with the cover page.
 func tunnelRequest(r *http.Request) bool {
@@ -148,12 +166,25 @@ func (h tcpConnect) allowTunnel(r *http.Request) (string, bool) {
 }
 
 func verifyClientCert(r *http.Request, roots *x509.CertPool) (string, bool) {
-	if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
+	if r.TLS == nil {
 		return "", false
 	}
-	leaf := r.TLS.PeerCertificates[0]
+	cn, err := verifyChain(r.TLS.PeerCertificates, roots)
+	if err != nil {
+		return "", false
+	}
+	return cn, true
+}
+
+// verifyChain checks that a presented chain leads to a client certificate
+// signed by roots, and returns that certificate's CN.
+func verifyChain(certs []*x509.Certificate, roots *x509.CertPool) (string, error) {
+	if len(certs) == 0 {
+		return "", errors.New("no client certificate")
+	}
+	leaf := certs[0]
 	inter := x509.NewCertPool()
-	for _, cert := range r.TLS.PeerCertificates[1:] {
+	for _, cert := range certs[1:] {
 		inter.AddCert(cert)
 	}
 	if _, err := leaf.Verify(x509.VerifyOptions{
@@ -161,9 +192,9 @@ func verifyClientCert(r *http.Request, roots *x509.CertPool) (string, bool) {
 		Intermediates: inter,
 		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
 	}); err != nil {
-		return "", false
+		return "", err
 	}
-	return leaf.Subject.CommonName, true
+	return leaf.Subject.CommonName, nil
 }
 
 func serveTCP(ctx context.Context, ln net.Listener, base *tls.Config, h http.Handler) error {

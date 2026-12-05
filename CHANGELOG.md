@@ -4,6 +4,33 @@ All notable changes to MASQUE VPN are documented here.
 
 ## [Unreleased]
 
+Transport hardening on the server and in the shared client core. Ships as v2.3.0; the release date is set when it is published.
+
+### Added
+
+- **Encrypted Client Hello (ECH)** on both transports. The server holds an ECH key (`[tls]` `ech_config` and `ech_key`; `vpn-server -gen-ech -ech-name NAME` creates one) and every profile carries its config as `[tls].ech` (base64). Nothing is published in DNS.
+  - `gen-config.sh` makes the key when it has the server binary (`--ech-bin`, which `install.sh` always passes). `--ech-name` sets the public name, the one name a network sees; the default is `--host` when that is a domain. `--no-ech` turns ECH off. `issue-client.sh` copies the server's config into every new profile.
+  - Android, Windows, and iOS import the key from `profile.masque` and hand it to the Go core.
+  - When the server rejects the config (the key was rotated), the client reconnects without ECH on the same transport instead of failing. Automatic mode also starts a TCP connection without ECH after 4 s.
+- **A cover site.** `[tls]` `cover_proxy` is a web server on the host (for example Caddy on 127.0.0.1:8080) that answers every TCP request which is not a VPN session, HTTP/1.1 and HTTP/2, with the visitor's own Host header. `gen-config.sh --cover-proxy`, `install.sh` `MASQUE_COVER_PROXY`. Without it the server keeps its built-in page. UDP still requires a client certificate before any HTTP.
+- **A public server certificate.** `gen-config.sh --server-cert`, `--server-key` and `--client-root` (`install.sh` `MASQUE_SERVER_CERT`, `MASQUE_SERVER_KEY`, `MASQUE_CLIENT_ROOT`) point the server at a Let's Encrypt certificate where the ACME client keeps it. Profiles then trust that public root instead of the private CA, and the server reloads the two files when they change (checked at most once a minute; the last valid pair is kept on a bad file). `server/roots/letsencrypt-roots.pem` holds the four Let's Encrypt roots (X1, X2, YE, YR), each compared with the files on letsencrypt.org on 4 December 2026; X1 and X2 also with Ubuntu's trust store.
+
+### Changed
+
+- **QUIC version 2 first.** The client offers version 2 and starts a version 1 dial one second later; the first handshake to finish wins. The server already accepted both.
+- **No UDP probe.** A client no longer sends its signature datagrams (version `0a0a0a0a`) from a fresh socket before connecting. Automatic mode starts QUIC v2 at once, QUIC v1 after 1 s, TCP after 1.2 s, and TCP without ECH after 4 s when the profile has ECH. UDP only never opens TCP. TCP only starts at once.
+- **No CA name in the handshake.** The server asks for a client certificate without naming the private CA on UDP or TCP, so the CA's name is no longer broadcast to the network.
+- **A CA name of its own per installation:** `gen-config.sh --ca-name` (default `<host> CA`), `install.sh` `MASQUE_CA_NAME`. Before, every installation called its CA `MASQUE-Internal-CA`.
+- `gen-config.sh` checks that `--ech-config` is an ECH config and prints the public name in its summary, also when it only issues clients.
+
+### Compatibility
+
+- Old clients connect to the new server as before. A client from this tree connects to a v2.1.0 server: with ECH in the profile the old server ignores it and the client retries without ECH.
+- The released apps import a profile that carries `ech`; they do not read the key. Console clients built before this change reject it as an unknown key: rebuild them or remove the `ech` line.
+- ECH needs a domain as its public name. With an IP as `--host` there is no ECH unless `--ech-name` names a domain.
+- ECH changes the ClientHello's fingerprint and can show the network a name other than the server's: the public name is the server's own domain unless `--ech-name` names another one, and the generator refuses Cloudflare's. With the default, nothing is hidden that was not visible before, and a client that falls back to plain TLS shows the name in clear.
+- A fresh installation is not an upgrade. Replacing the CA, as on any reinstall, invalidates the profiles issued before.
+
 ## [v2.2.0] - 2026-11-28
 
 **GitHub Latest. Client-only.** Replaces Latest [v2.1.3](https://github.com/Next1971/masque-vpn/releases/tag/v2.1.3) for Android phone, Android TV, and Windows, and attaches `masque-setup.exe` again. The published **server stays v2.1.0** — do not replace the VPS binary for this release. iOS 2.2.0 ships through TestFlight by 7 December 2026. No IPA in this drop.

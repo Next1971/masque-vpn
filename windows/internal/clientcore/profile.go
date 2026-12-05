@@ -42,14 +42,18 @@ type Profile struct {
 	Cert     string `toml:"cert"`     // client certificate (mTLS)
 	Key      string `toml:"key"`      // client private key (mTLS)
 	Insecure bool   `toml:"insecure"` // if true, skip server certificate verification (INSECURE; troubleshooting only)
+	// ECH is the server's ECHConfigList as base64. The TLS server name then
+	// travels encrypted: the ClientHello on the wire shows the ECH public
+	// name instead of ServerName. Empty = no ECH.
+	ECH string `toml:"ech"`
 
 	// [tun]
 	TUNName string   `toml:"tun_name"` // interface name (Linux/Windows), e.g. "masque0"
 	MTU     int      `toml:"mtu"`      // tunnel MTU, e.g. 1400
 	DNS     []string `toml:"dns"`      // DNS servers for the tunnel (full-route), default ["1.1.1.1"]
 
-	// Transport is an app setting, not a profile field. "auto" (empty) probes
-	// UDP and falls back to TCP. "udp" never opens TCP. "tcp" never opens UDP.
+	// Transport is an app setting, not a profile field. "auto" (also empty)
+	// races QUIC against TCP. "udp" never opens TCP. "tcp" never opens UDP.
 	Transport string `toml:"-"`
 }
 
@@ -65,6 +69,7 @@ type tomlProfile struct {
 		Cert     string `toml:"cert"`
 		Key      string `toml:"key"`
 		Insecure bool   `toml:"insecure"`
+		ECH      string `toml:"ech"`
 	} `toml:"tls"`
 	TUN struct {
 		Name string   `toml:"tun_name"`
@@ -93,6 +98,7 @@ func LoadProfile(path string) (*Profile, error) {
 		Cert:       tp.TLS.Cert,
 		Key:        tp.TLS.Key,
 		Insecure:   tp.TLS.Insecure,
+		ECH:        tp.TLS.ECH,
 		TUNName:    tp.TUN.Name,
 		MTU:        tp.TUN.MTU,
 		DNS:        tp.TUN.DNS,
@@ -120,6 +126,11 @@ func (p *Profile) Validate() error {
 	}
 	if err := validateAltPort(p.Server, p.AltPort); err != nil {
 		return err
+	}
+	if p.ECH != "" {
+		if _, err := echConfigList(p.ECH); err != nil {
+			return fmt.Errorf("profile: [tls].ech is not a valid ECHConfigList: %w", err)
+		}
 	}
 	// 0 or outside 1280–1500 becomes the default. A value inside the range is
 	// kept. Callers that want the default must set 1340 or 0 first: a profile

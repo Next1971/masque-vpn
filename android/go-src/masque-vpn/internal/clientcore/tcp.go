@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -48,38 +49,68 @@ type tcpIP struct {
 	cancelReq context.CancelFunc
 }
 
-// connectTCP opens HTTP/2 CONNECT-IP on the same host and ports as UDP
-// (profile port, then alt_port). The first handshake that assigns an address wins.
+// connectTCP opens HTTP/2 CONNECT-IP over TCP on the profile ports (server
+// port, then alt_port): the first address whose TLS handshake completes.
 func connectTCP(ctx context.Context, p *Profile, dev tun.Device) (*Session, error) {
 	addrs, err := resolveDialAddrsCtx(ctx, p.Server, p.AltPort)
 	if err != nil {
 		return nil, err
 	}
-	var last error
-	for _, addr := range addrs {
-		sess, err := connectTCPAddr(ctx, p, dev, addr.String(), nil)
-		if err == nil {
-			return sess, nil
-		}
-		last = err
-		log.Printf("tcp %s: %v", addr, err)
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-	}
-	if last == nil {
-		return nil, fmt.Errorf("tcp connect-ip: no address for %s", p.Server)
-	}
-	return nil, last
-}
-
-func connectTCPAddr(ctx context.Context, p *Profile, dev tun.Device, dialAddr string, raw net.Conn) (*Session, error) {
 	tlsConf, err := buildTLSConfig(p)
 	if err != nil {
 		return nil, err
 	}
-	tlsConf = tlsConf.Clone()
-	tlsConf.NextProtos = []string{"h2"}
+	link, err := dialTCP(ctx, p, addrs, tlsConf)
+	if err != nil {
+		return nil, err
+	}
+	return link.session(ctx, p, dev)
+}
+
+// dialTCP is the TCP attempt of the connection race: the first address
+// (profile port, then alt_port) that completes its TLS handshake.
+func dialTCP(ctx context.Context, p *Profile, addrs []*net.UDPAddr, tlsConf *tls.Config) (transport, error) {
+	var errs []error
+	for _, addr := range addrs {
+		link, err := openTCPLink(ctx, p, tlsConf, addr.String(), nil)
+		if err == nil {
+			return link, nil
+		}
+		log.Printf("tcp %s: %v", addr, err)
+		errs = append(errs, fmt.Errorf("%s: %w", addr, err))
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	if len(errs) == 0 {
+		return nil, fmt.Errorf("tcp connect-ip: no address for %s", p.Server)
+	}
+	return nil, errors.Join(errs...)
+}
+
+// tcpLink is a TCP connection past its TLS handshake, with HTTP/2 set up.
+type tcpLink struct {
+	conn net.Conn
+	tc   *tls.Conn
+	h2   *http2.ClientConn
+	addr string
+}
+
+// openTCPLink connects to dialAddr and runs the TLS handshake. A server that
+// rejects the ECH config gets a second connection without it; that is not
+// possible on raw, a socket opened by someone else (iOS).
+func openTCPLink(ctx context.Context, p *Profile, tlsConf *tls.Config, dialAddr string, raw net.Conn) (*tcpLink, error) {
+	link, err := handshakeTCP(ctx, p, tlsConf, dialAddr, raw)
+	if echRejected(err) && raw == nil && hasECH(tlsConf) {
+		log.Print(echRejectedLog)
+		link, err = handshakeTCP(ctx, p, withoutECH(tlsConf), dialAddr, nil)
+	}
+	return link, err
+}
+
+func handshakeTCP(ctx context.Context, p *Profile, tlsConf *tls.Config, dialAddr string, raw net.Conn) (*tcpLink, error) {
+	conf := tlsConf.Clone()
+	conf.NextProtos = []string{"h2"}
 
 	conn := raw
 	if conn == nil {
@@ -95,7 +126,7 @@ func connectTCPAddr(ctx context.Context, p *Profile, dev tun.Device, dialAddr st
 		return nil, err
 	}
 
-	tc := tls.Client(conn, tlsConf)
+	tc := tls.Client(conn, conf)
 	if err := tc.HandshakeContext(ctx); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("tcp tls: %w", err)
@@ -106,6 +137,15 @@ func connectTCPAddr(ctx context.Context, p *Profile, dev tun.Device, dialAddr st
 		conn.Close()
 		return nil, fmt.Errorf("http2 conn: %w", err)
 	}
+	return &tcpLink{conn: conn, tc: tc, h2: h2conn, addr: dialAddr}, nil
+}
+
+// abort closes the link without opening a session (a lost race).
+func (l *tcpLink) abort() { _ = l.conn.Close() }
+
+// session opens the HTTP/2 CONNECT-IP call on the link.
+func (l *tcpLink) session(ctx context.Context, p *Profile, dev tun.Device) (*Session, error) {
+	conn, h2conn, dialAddr := l.conn, l.h2, l.addr
 
 	// Dial cancels ctx as soon as it returns. The CONNECT stream must not
 	// be bound to that ctx: a plain select races when both channels are
@@ -195,6 +235,9 @@ func connectTCPAddr(ctx context.Context, p *Profile, dev tun.Device, dialAddr st
 		return nil, fmt.Errorf("tcp connect-ip: server assigned no prefixes")
 	}
 	log.Printf("CONNECT-IP session established via tcp %s, prefixes %v", dialAddr, assigned)
+	if l.tc.ConnectionState().ECHAccepted {
+		log.Print("ECH accepted: the server name is encrypted in the ClientHello")
+	}
 	go ip.loopRTT()
 	close(stopWatch)
 	disarm = true

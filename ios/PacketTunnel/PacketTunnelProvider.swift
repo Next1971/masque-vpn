@@ -880,6 +880,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         cfg.caPath = profile.caPath
         cfg.certPath = profile.certPath
         cfg.keyPath = profile.keyPath
+        cfg.echPath = profile.echPath
         cfg.mtu = profile.mtu
         cfg.altPort = (pipe == nil && stream == nil) ? profile.altPort : 0
         cfg.bindInterface = ""

@@ -10,6 +10,8 @@ struct MasqueProfile {
     var certPath: String
     var keyPath: String
     var mtu: Int
+    /// File with the server's ECHConfigList (base64); empty when the profile has none.
+    var echPath: String = ""
 }
 
 /// Several profiles can be stored at once, one directory each under
@@ -54,6 +56,7 @@ enum ProfileStore {
         if lines.count >= 4 {
             alt = Int(lines[3].trimmingCharacters(in: .whitespaces)) ?? 0
         }
+        let echFile = dir.appendingPathComponent("ech.txt")
         return MasqueProfile(
             server: lines[0].trimmingCharacters(in: .whitespaces),
             serverName: lines[1].trimmingCharacters(in: .whitespaces),
@@ -62,7 +65,8 @@ enum ProfileStore {
             caPath: dir.appendingPathComponent("ca.crt").path,
             certPath: dir.appendingPathComponent("client.crt").path,
             keyPath: dir.appendingPathComponent("client.key").path,
-            mtu: mtu
+            mtu: mtu,
+            echPath: FileManager.default.fileExists(atPath: echFile.path) ? echFile.path : ""
         )
     }
 
@@ -92,6 +96,13 @@ enum ProfileStore {
         try (ca.trimmingCharacters(in: .whitespacesAndNewlines) + "\n").write(to: dir.appendingPathComponent("ca.crt"), atomically: true, encoding: .utf8)
         try (cert.trimmingCharacters(in: .whitespacesAndNewlines) + "\n").write(to: dir.appendingPathComponent("client.crt"), atomically: true, encoding: .utf8)
         try (key.trimmingCharacters(in: .whitespacesAndNewlines) + "\n").write(to: dir.appendingPathComponent("client.key"), atomically: true, encoding: .utf8)
+        // A re-import without ECH replaces the profile's earlier config.
+        let echFile = dir.appendingPathComponent("ech.txt")
+        if let ech = extractValue(content, key: "ech")?.trimmingCharacters(in: .whitespacesAndNewlines), !ech.isEmpty {
+            try (ech + "\n").write(to: echFile, atomically: true, encoding: .utf8)
+        } else if FileManager.default.fileExists(atPath: echFile.path) {
+            try FileManager.default.removeItem(at: echFile)
+        }
         try "\(server)\n\(name)\n\(dns)\n\(altPort)\n".write(to: dir.appendingPathComponent("server.txt"), atomically: true, encoding: .utf8)
         AppGroup.defaults.set(id, forKey: AppGroup.defaultsActiveProfile)
     }

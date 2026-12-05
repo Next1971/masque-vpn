@@ -24,8 +24,18 @@ type ServerSection struct {
 type TLSSection struct {
 	Cert       string   `toml:"cert"`
 	Key        string   `toml:"key"`
-	ClientCA   string   `toml:"client_ca"`  // empty = no mTLS
+	ClientCA   string   `toml:"client_ca"`   // empty = no mTLS
 	BlockedCNs []string `toml:"blocked_cns"` // optional extra CNs; also /opt/masque/blocked_cns
+
+	// ECHConfig and ECHKey enable Encrypted Client Hello. ECHConfig is the
+	// ECHConfigList the client profiles carry (echconfig.der from
+	// "vpn-server -gen-ech"); ECHKey is its PKCS#8 X25519 key.
+	ECHConfig string `toml:"ech_config"`
+	ECHKey    string `toml:"ech_key"`
+
+	// CoverProxy is an http:// or https:// origin (such as a local web
+	// server) that answers every request which is not a VPN session.
+	CoverProxy string `toml:"cover_proxy"`
 }
 
 type TUNSection struct {
@@ -67,6 +77,14 @@ func (c *Config) validate() error {
 	}
 	if c.TLS.Cert == "" || c.TLS.Key == "" {
 		return fmt.Errorf("tls.cert and tls.key are required")
+	}
+	if (c.TLS.ECHConfig == "") != (c.TLS.ECHKey == "") {
+		return fmt.Errorf("tls.ech_config and tls.ech_key must be set together")
+	}
+	if c.TLS.CoverProxy != "" {
+		if _, err := parseCoverOrigin(c.TLS.CoverProxy); err != nil {
+			return err
+		}
 	}
 	if c.TUN.Name == "" {
 		return fmt.Errorf("tun.name is required")
