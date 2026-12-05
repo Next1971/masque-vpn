@@ -2,9 +2,9 @@
 
 All notable changes to MASQUE VPN are documented here.
 
-## [Unreleased]
+## [v2.3.0] - 2026-12-05
 
-Transport hardening on the server and in the shared client core. Ships as v2.3.0; the release date is set when it is published.
+**GitHub Latest. Server and clients.** Replaces Latest [v2.2.0](https://github.com/Next1971/masque-vpn/releases/tag/v2.2.0) and the server [v2.1.0](https://github.com/Next1971/masque-vpn/releases/tag/v2.1.0). Transport hardening on the server and in the clients, plus reconnect fixes for Windows and iOS. iOS 2.3.0 (Apple build 47) is on [TestFlight](https://testflight.apple.com/join/x52N41V1); no IPA is attached.
 
 ### Added
 
