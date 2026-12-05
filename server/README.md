@@ -256,6 +256,12 @@ Server TUN MTU is separate from the v2.1.0 Android/TV/Windows client default of 
 
 IPv6 transport to the VPS and IPv6 inside the tunnel are separate. QUIC over IPv6 is supported in the newer client line; the old IPv4-only warning is not a blanket restriction on current clients. IPv6 inside the tunnel requires WAN IPv6, IPv6 forwarding, matching client routes, and appropriate NAT66/firewall rules. Account for older clients before publishing AAAA records.
 
+With ufw active, allow the tunnel interface itself, or the default deny policy drops what a client sends to the server's own tunnel address (a ping to `fd00:8::1` gets no answer; forwarded traffic is unaffected). `install.sh` adds this rule:
+
+```bash
+ufw allow in on masque0
+```
+
 ### UDP 443 blocked on the client path
 
 First test TCP only with a compatible server. Another option is an alternate external port mapped to the same listener. For example, with the process bound to 443, allow 2053 in both firewalls and redirect both transports if both are needed:

@@ -22,6 +22,7 @@ Transport hardening on the server and in the shared client core. Ships as v2.3.0
 - **No CA name in the handshake.** The server asks for a client certificate without naming the private CA on UDP or TCP, so the CA's name is no longer broadcast to the network.
 - **A CA name of its own per installation:** `gen-config.sh --ca-name` (default `<host> CA`), `install.sh` `MASQUE_CA_NAME`. Before, every installation called its CA `MASQUE-Internal-CA`.
 - `gen-config.sh` checks that `--ech-config` is an ECH config and prints the public name in its summary, also when it only issues clients.
+- `install.sh` allows traffic arriving on the tunnel interface when ufw is present. Before, the default deny policy dropped what a client sent to the server's own tunnel address, such as a ping to `fd00:8::1`; forwarded traffic was not affected. Existing installations need `ufw allow in on masque0` once.
 
 ### Compatibility
 
@@ -30,6 +31,12 @@ Transport hardening on the server and in the shared client core. Ships as v2.3.0
 - ECH needs a domain as its public name. With an IP as `--host` there is no ECH unless `--ech-name` names a domain.
 - ECH changes the ClientHello's fingerprint and can show the network a name other than the server's: the public name is the server's own domain unless `--ech-name` names another one, and the generator refuses Cloudflare's. With the default, nothing is hidden that was not visible before, and a client that falls back to plain TLS shows the name in clear.
 - A fresh installation is not an upgrade. Replacing the CA, as on any reinstall, invalidates the profiles issued before.
+
+### Fixed
+
+- **Windows reconnects when the server goes silent.** The Windows client did not have the QUIC silence watch that Android has since v2.1.2: after a Wi-Fi drop that left the socket open, it waited for the three-minute QUIC idle timeout and only a manual Disconnect and Connect brought it back. It now redials after 45 seconds without a packet from the server, like Android.
+- **iOS reconnects when the server goes silent.** After a Wi-Fi drop that left the socket looking ready, the app waited for the QUIC idle timeout of three minutes, because its watchdog looked at a cached RTT that stays non-zero. It now also watches for the server's packets: 25 seconds without one, with two keepalives expected in that time, is a reconnect. Android had its own data-plane watch since v2.2.0; Windows reconnects on the connection error.
+- `install.sh` and the setup helper download the v2.3.0 server by default when no binary is supplied (was v2.1.0).
 
 ## [v2.2.0] - 2026-11-28
 

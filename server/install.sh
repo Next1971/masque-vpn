@@ -32,7 +32,7 @@ fi
 : "${MASQUE_PORT:?set MASQUE_PORT (UDP listen port)}"
 : "${MASQUE_HOST:?set MASQUE_HOST (public hostname or IP)}"
 
-MASQUE_RELEASE="${MASQUE_RELEASE:-v2.1.0}"
+MASQUE_RELEASE="${MASQUE_RELEASE:-v2.3.0}"
 MASQUE_REPO="${MASQUE_REPO:-Next1971/masque-vpn}"
 
 if [[ ! "$MASQUE_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( MASQUE_PORT > 65535 )); then
@@ -265,6 +265,11 @@ if command -v ufw >/dev/null 2>&1; then
     ufw allow "${MASQUE_ALT_PORT}/tcp" comment 'MASQUE VPN alt' || true
     echo "UFW: allowed UDP and TCP ${MASQUE_ALT_PORT}"
   fi
+  # The tunnel interface itself: without this the default deny policy drops
+  # what a client sends to the server's own tunnel address (for example a ping
+  # to fd00:8::1), although forwarded traffic is unaffected.
+  ufw allow in on masque0 comment 'MASQUE VPN tunnel' || true
+  echo "UFW: allowed traffic arriving on masque0"
   if ufw status 2>/dev/null | grep -qi 'Status: active'; then
     ufw reload || true
   fi
