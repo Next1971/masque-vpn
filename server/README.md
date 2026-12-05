@@ -1,6 +1,6 @@
 # MASQUE VPN server installation
 
-This guide describes the server in this tree. Not yet released, and described here with the rest: Encrypted Client Hello, a cover site, and a public server certificate (see [Unreleased](../CHANGELOG.md#unreleased) in the changelog). HTTP/3 CONNECT-IP over QUIC/UDP is the normal tunnel; HTTP/2 CONNECT-IP over TLS/TCP uses the same port number. VPN access requires a valid client certificate.
+This guide describes the server in [v2.3.0](../../releases/tag/v2.3.0): Encrypted Client Hello, a cover site, an optional public server certificate, and QUIC version 2, with the earlier HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP on the same port number (see [v2.3.0](../CHANGELOG.md#v230---2026-12-05) in the changelog). VPN access requires a valid client certificate.
 
 By default the server certificate is signed by the private CA. On TCP, a valid client certificate plus an HTTP/2 CONNECT-IP request opens the VPN. Browsers and connections without a valid client certificate receive an HTML page, not tunnel access, and a browser shows a certificate warning first. UDP does not serve a website. [A public certificate with a cover site](#public-certificate-and-a-cover-site) is an optional setup for a server on port 443.
 
@@ -9,11 +9,11 @@ Experimental software; no independent security audit. Review privileged commands
 ## Choose a deployment path
 
 - Manual installation below: Linux VPS with systemd, a public address, and /dev/net/tun. The manual guide was tested on Ubuntu 22.04.
-- install.sh from [v2.1.0](../../releases/tag/v2.1.0): fresh Ubuntu/Debian installation as root, with MASQUE_HOST and MASQUE_PORT. It checks SHA256SUMS and refuses to overwrite an existing CA, configuration, or service. Review the script before running it; it is not an in-place upgrade command.
-- [Windows VPS Setup Helper](../windows/README.md#install-the-server-from-windows-masque-setupexe): experimental; Ubuntu 22.04/24.04/26.04 or Debian 12. The v2.1.0 wizard deploys UDP and TCP, an optional second port, and displays a profile QR.
-- [Docker](#docker): experimental Linux-host deployment.
+- install.sh from [v2.3.0](../../releases/tag/v2.3.0): fresh Ubuntu/Debian installation as root, with MASQUE_HOST and MASQUE_PORT. It checks SHA256SUMS and refuses to overwrite an existing CA, configuration, or service. Review the script before running it; it is not an in-place upgrade command.
+- [Windows VPS Setup Helper](../windows/README.md#install-the-server-from-windows-masque-setupexe): experimental; Ubuntu 22.04/24.04/26.04 or Debian 12. The v2.3.0 wizard deploys UDP and TCP, an optional second port, and displays a profile QR.
+- [Docker](#docker): experimental Linux-host deployment; sources from v2.1.0.
 
-For an existing installation, preserve the CA, certificates, profiles, and configuration. Inspect the actual systemd ExecStart path before replacing its binary; do not generate a new CA merely to upgrade. A v2.0.0 server can be replaced with v2.1.0 without issuing new profiles. Back up credentials/configuration securely and plan a maintenance window.
+For an existing installation, preserve the CA, certificates, profiles, and configuration. Inspect the actual systemd ExecStart path before replacing its binary; do not generate a new CA merely to upgrade. A v2.0.0 or v2.1.0 server can be replaced with the v2.3.0 binary without issuing new profiles: the old configuration file is accepted, and the new options stay off until they are set. Back up credentials/configuration securely and plan a maintenance window.
 
 ## 1. Prerequisites and network access
 
@@ -36,12 +36,12 @@ These ceilings help QUIC avoid kernel queue drops under load. The supplied syste
 
 ## 2. Obtain the server
 
-Download vpn-server-linux-amd64 or vpn-server-linux-arm64 for the VPS architecture from [v2.1.0](../../releases/tag/v2.1.0), and check the matching SHA256SUMS entry before deployment. The binary contains no certificates or keys.
+Download vpn-server-linux-amd64 or vpn-server-linux-arm64 for the VPS architecture from [v2.3.0](../../releases/tag/v2.3.0), and check the matching SHA256SUMS entry before deployment. The binary contains no certificates or keys.
 
 To build the tagged release instead:
 
 ```bash
-git clone --branch v2.1.0 --depth 1 https://github.com/Next1971/masque-vpn.git
+git clone --branch v2.3.0 --depth 1 https://github.com/Next1971/masque-vpn.git
 cd masque-vpn/android/go-src/masque-vpn
 go build -trimpath -ldflags "-s -w" -o vpn-server ./cmd/poc-server
 ```

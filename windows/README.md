@@ -1,8 +1,16 @@
 # MASQUE VPN — Windows client
 
-The published **v2.2.0** Windows client supports HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP, with private-CA client authentication and a Wintun adapter. The server stays **v2.1.0**.
+The published **v2.3.0** Windows client supports HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP, with client-certificate authentication and a Wintun adapter, and adds Encrypted Client Hello and QUIC version 2. The matching server is **v2.3.0**.
 
 A LocalSystem service owns the tunnel; the Fyne GUI imports profiles and sends commands over a named pipe. Installation requires elevation, but normal GUI use does not. Closing the window leaves the tunnel running.
+
+## What changed in v2.3.0
+
+- **Reconnects when the server goes silent.** After a Wi-Fi drop that left the socket open, the client waited for the three-minute QUIC idle timeout, and only Disconnect and Connect brought it back. It now reconnects after 45 seconds without a packet from the server, as the Android clients do since v2.1.2.
+- **Encrypted Client Hello (ECH)** on both transports. A profile issued by a v2.3.0 server carries the ECH config; profiles from older servers keep working. When the server rejects the config, the client reconnects without ECH.
+- **QUIC version 2 first**, and no UDP probe before connecting.
+- The attached `masque-setup.exe` deploys the **v2.3.0** server and allows traffic on the tunnel interface when ufw is present.
+- The main window shows **v2.3.0**. The package is not Authenticode-signed; SmartScreen shows its standard warning for an unknown publisher.
 
 ## What changed in v2.2.0
 
@@ -13,9 +21,9 @@ A LocalSystem service owns the tunnel; the Fyne GUI imports profiles and sends c
 
 ## Install from a release
 
-1. Download masque-2.2.0.msi from [v2.2.0](../../releases/tag/v2.2.0).
+1. Download masque-2.3.0.msi from [v2.3.0](../../releases/tag/v2.3.0).
 2. Run it and approve the UAC prompt. That is the update: you do not copy `masque-svc.exe` by hand.
-3. Open MASQUE VPN from the Start menu as a normal user and confirm the version line is v2.2.0.
+3. Open MASQUE VPN from the Start menu as a normal user and confirm the version line is v2.3.0.
 4. Import a device-specific profile.masque if this machine does not already have one. See [issuing client configurations](../docs/CLIENTS.md).
 5. Select Automatic, UDP only, or TCP only. Start with MTU 1340, then connect and verify the VPS exit address.
 
@@ -33,18 +41,18 @@ Pick the active profile in the GUI dropdown. Switching to another profile while 
 
 ### Compatibility
 
-Existing profiles and certificates remain unchanged. Keep the v2.1.0 server. A v2.2.0 client can use that server over UDP or TCP. TCP requires a v2.0.0 or v2.1.0 server; the HTML response to unauthenticated TCP connections belongs to the v2.1.0 server. Older UDP clients can still reach that server over UDP.
+Existing profiles and certificates remain unchanged. The v2.3.0 client connects to the v2.3.0 server and to v2.0.0 and v2.1.0 servers over UDP or TCP; TCP requires a v2.0.0 or later server. Older clients connect to the v2.3.0 server as before.
 
 ## Install the server from Windows (masque-setup.exe)
 
 Experimental: the helper connects as root and changes systemd, firewall rules, and credentials. Prefer the [manual server guide](../server/README.md) when you need to review each deployment step. Use a VPS you can recover or rebuild.
 
-Download masque-setup.exe and the matching vpn-server-linux-amd64 or vpn-server-linux-arm64 from v2.1.0. Put them in the same folder, or select the binary in the UI. The installer does not embed the Linux server and is separate from the VPN-client MSI.
+Download masque-setup.exe and the matching vpn-server-linux-amd64 or vpn-server-linux-arm64 from v2.3.0. Put them in the same folder, or select the binary in the UI. The installer does not embed the Linux server and is separate from the VPN-client MSI.
 
 Supported targets: Ubuntu 22.04/24.04/26.04 or Debian 12, with systemd, apt, and /dev/net/tun.
 
 1. Enter SSH host and root credentials, then connect and check the OS. Verify the host identity before trusting a new SSH key.
-2. On a fresh VPS, choose the primary port and optional second port, then install. The v2.1.0 helper deploys UDP and TCP. Also allow both protocols in the cloud security group.
+2. On a fresh VPS, choose the primary port and optional second port, then install. The v2.3.0 helper deploys UDP and TCP. Also allow both protocols in the cloud security group.
 3. Save the generated device profile; the helper also displays a profile QR code. QR display alone does not establish scanner support on every client.
 4. For an existing installation, preserve its CA and configuration. Use the issuance/revocation actions rather than reinstalling to add a device.
 5. Issue next bundle saves masque-client-N.profile.masque. Bootstrap profile.masque uses the original bootstrap identity. Keep all profiles private.

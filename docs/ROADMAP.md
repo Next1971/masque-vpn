@@ -1,17 +1,16 @@
 # Roadmap
 
-> Status snapshot: 2026-11-28. This document covers current release status, project decisions, and future work. See [CHANGELOG.md](../CHANGELOG.md) and [GitHub Releases](../../../releases) for detailed release history. Release notes take precedence over older platform-guide introductions.
+> Status snapshot: 2026-12-05. This document covers current release status, project decisions, and future work. See [CHANGELOG.md](../CHANGELOG.md) and [GitHub Releases](../../../releases) for detailed release history. Release notes take precedence over older platform-guide introductions.
 
 ## Current releases
 
 | Release | Status | Scope |
 |---|---|---|
-| [v2.2.0](../../../releases/tag/v2.2.0) | GitHub Latest, clients only | Multi-profile Android phone/TV APKs, Windows MSI, and masque-setup.exe (defaults to the v2.1.0 server; compact UI). Dependency updates since v2.1.3. iOS 2.2.0 ships through TestFlight by 7 December 2026. No server binary. |
-| [v2.1.3](../../../releases/tag/v2.1.3) | Superseded client drop | Install v2.2.0 instead. Phone whitelist freeze, TV keep-alive, Windows sleep reconnect and MSI service upgrade. No server binary. |
-| [v2.1.0](../../../releases/tag/v2.1.0) | Current server | Linux server, install.sh, gen-config.sh, checksums, Docker sources, and masque-setup.exe. UDP and TCP CONNECT-IP; TCP serves an HTML page to connections without a valid client certificate. Keep this server with v2.2.0 clients. |
-| [v2.1.2](../../../releases/tag/v2.1.2) | Superseded TV build | Android TV APK only. Install v2.2.0 instead. |
-| [v2.1.1](../../../releases/tag/v2.1.1) | Superseded TV build | Android TV APK only. Install v2.2.0 instead. |
-| iOS 2.1.1 | Current TestFlight client | Public [join link](https://testflight.apple.com/join/x52N41V1). UDP and TCP. No GitHub IPA. iOS 2.2.0 replaces it by 7 December 2026. |
+| [v2.3.0](../../../releases/tag/v2.3.0) | GitHub Latest, server and clients | ECH on both transports, QUIC version 2 first, no UDP probe, a CA name per installation, optional public certificate with a cover site. Reconnect fixes for Windows and iOS. Linux server, install.sh, gen-config.sh, Android phone/TV APKs, Windows MSI, masque-setup.exe. |
+| iOS 2.3.0 | Current TestFlight client | Public [join link](https://testflight.apple.com/join/x52N41V1). Apple build 47, uploaded 5 December 2026. UDP and TCP, multiple profiles, the 25-second silence watch. No GitHub IPA. |
+| [v2.2.0](../../../releases/tag/v2.2.0) | Superseded client drop | Install v2.3.0 instead. Multi-profile clients; dependency updates. No server binary. iOS 2.2.0 was never uploaded. |
+| [v2.1.3](../../../releases/tag/v2.1.3) | Superseded client drop | Install v2.3.0 instead. Phone whitelist freeze, TV keep-alive, Windows sleep reconnect and MSI service upgrade. No server binary. |
+| [v2.1.0](../../../releases/tag/v2.1.0) | Previous server | Replaced by v2.3.0. Linux server, install.sh, gen-config.sh, checksums, and Docker sources. The Docker sources stay on this release until they are rebuilt. |
 | [v2.0.0](../../../releases/tag/v2.0.0) | Earlier experimental pre-release | First TCP CONNECT-IP experiment; fixed client MTU 1340 and automatic fallback after an unanswered UDP probe. TCP required a client certificate at the handshake and did not serve a website. Not Latest. |
 | [v1.7.1](../../../releases/tag/v1.7.1) | Previous Latest | Android phone/TV and Windows clients; UDP-only. No server binary in that release. |
 | [v1.7](../../../releases/tag/v1.7) | Older iOS TestFlight release | Apple build 20, UDP-only. Its 4 December 2026 expiry refers to that older build, not to the current TestFlight build. |
@@ -61,17 +60,20 @@ Both committed items shipped in [v2.2.0](../../../releases/tag/v2.2.0).
   - Switching to another profile while connected disconnects first, after a confirmation dialog. Transport, MTU, and kill switch remain global per-device settings in this release, and traffic statistics remain cumulative. This is client-side storage of already issued profiles; it does not change server-side issuance numbering (masque-client-N) or the bootstrap profile flow.
 - [x] masque-setup.exe fixes, already implemented on the working branch: the embedded install script downloads the [v2.1.0](../../../releases/tag/v2.1.0) server by default (it previously fell back to v2.0.0 when no Linux binary sat beside the EXE), and the wizard window and profile QR dialog fit smaller 14-inch displays. These changes ship in the v2.2 assets; the v2.1.0 release asset was replaced in November 2026.
 
-## Transport hardening: implemented, not yet released
+## Transport hardening: delivered in v2.3.0 — 5 December 2026
 
-In the source tree since 4 December 2026; see [Unreleased](../CHANGELOG.md#unreleased). Verified on one Ubuntu server and one Windows client path, with packet captures on the server.
+Started on 3 December 2026 with a review of what other proxies do; shipped two days later. Verified on one Ubuntu server and three devices behind one home network, with packet captures on the server.
 
 - [x] ECH on both transports, with the config carried in profiles rather than DNS. The public name defaults to the server's domain, can be another domain of the same operator, and is never Cloudflare's. A profile without the key connects as before, and a client whose config the server rejects reconnects without ECH.
 - [x] QUIC version 2 first, version 1 one second later.
 - [x] No probe before the handshake: the signature datagrams from a fresh socket are gone, and Automatic starts QUIC at once and adds TCP after 1.2 s.
 - [x] A CA name per installation, and no CA name in the CertificateRequest on either transport.
 - [x] An optional public server certificate with a cover site: Let's Encrypt roots in `server/roots/`, certificate reload, and `tls.cover_proxy`.
+- [x] Reconnect after a silent drop: the Windows port gained the QUIC silence watch that Android has had since v2.1.2, and iOS now reconnects after 25 seconds without a packet from the server.
 
-Not done from the review of 3 December 2026: keepalive jitter, a TCP ClientHello that does not look like Go's (uTLS needs a fork on the QUIC side), capsule padding, port hopping, and encrypted DNS for the server name. Running the server on 443 is a deployment choice, described in the [server guide](../server/README.md).
+Not done from the review of 3 December 2026: keepalive jitter, a TCP ClientHello that does not look like Go's (uTLS needs a fork on the QUIC side), capsule padding, port hopping, and encrypted DNS for the server name. ECH hides the inner ClientHello only; the outer one still shows the public name, ALPN, and key shares. Running the server on 443 is a deployment choice, described in the [server guide](../server/README.md).
+
+Not verified in v2.3.0: the Windows reconnect after a real drop was tested by code review and unit test only, because the build with it was made after the last drop of the test day.
 
 ## Planned work
 
@@ -79,7 +81,11 @@ No committed release numbers or dates are assigned to the items below.
 
 - [ ] Windows: before connecting, detect another VPN that already owns the default route. Ask whether to continue: another VPN is already connected, and continuing builds a tunnel inside a tunnel. Connect only after confirmation. Do not disconnect the other VPN. The Windows GUI is English, so the dialog copy should match that UI. If the user confirms, pin the MASQUE server bypass to the physical gateway. Checked before `CreateTUN`
 
-- [ ] Ship iOS 2.2.0 through TestFlight by 7 December 2026, as promised in the v2.2.0 release notes. The multi-profile code is already on main; the TestFlight build (version 2.2.0, build 45) has not been uploaded yet.
+- [ ] Sign the Windows binaries and MSI with a code-signing certificate. Without a signature SmartScreen shows its warning for an unknown publisher, and a quiet install can be blocked by policy.
+
+- [ ] Rebuild the Docker sources for the v2.3.0 server; they still ship from v2.1.0.
+
+- [ ] Find out why the Windows service log (`%ProgramData%\MASQUE\masque-svc.log`) stopped receiving entries after 7 November 2026; a client-side record of each reconnect is needed to diagnose drops like those of 5 December.
 
 - [ ] Expand troubleshooting documentation and platform-specific FAQs. The stale release-status and transport descriptions were removed in the November documentation pass across the repository guides and Wiki; keep new pages consistent at each release.
 
@@ -96,8 +102,8 @@ This is a capability summary, not a second changelog.
 | Server | Config/certificate generator, systemd/NAT setup, multi-client return-path demultiplexing, sticky addresses by client certificate CN, graceful shutdown, optional IPv6 pools/forwarding, and a TCP website for unauthenticated/non-VPN connections. |
 | Profiles | Multi-profile storage with an active-profile picker on Android phone/TV, Windows, and iOS; per-profile directories, re-import updates in place, automatic migration of pre-2.2 single-profile installs; global transport/MTU/kill-switch settings. Delivered in v2.2.0. |
 | Android and TV | Server-assigned addresses, two-phase connection setup, TV flavor and paste import, network-change reconnect without closing TUN, tunnel data-plane watch with redial, battery-exemption prompt on phones, optional kill switch, IPv6 handling, transport/MTU controls, and day/month traffic statistics. |
-| Windows | Service + GUI + MSI, Wintun, optional kill switch, IPv6 tunnel routes, immediate QUIC session closure on Disconnect, sleep-reconnect rebuild, transport/MTU controls, and day/month traffic statistics. |
-| Connectivity | QUIC keepalive, optional dual-port QUIC dialing, IPv6 QUIC transport, TCP CONNECT-IP, and documented alternate-port redirects. |
+| Windows | Service + GUI + MSI, Wintun, optional kill switch, IPv6 tunnel routes, immediate QUIC session closure on Disconnect, sleep-reconnect rebuild, the QUIC silence watch since v2.3.0, transport/MTU controls, and day/month traffic statistics. |
+| Connectivity | QUIC keepalive, optional dual-port QUIC dialing, IPv6 QUIC transport, TCP CONNECT-IP, documented alternate-port redirects, and since v2.3.0 ECH on both transports with QUIC version 2 first. |
 | Operations | Experimental Windows VPS installer with certificate issuance/revocation, UDP/TCP deployment and profile QR display; server CN denylist; install.sh; checksums/attestations; Docker/Compose sources. |
 | User interface | Android/Windows icons, version display, QUIC RTT display, and TCP-session ping in the Android/TV/Windows clients. |
 | iOS | Public TestFlight distribution with a Packet Tunnel client and shared Go core.  |

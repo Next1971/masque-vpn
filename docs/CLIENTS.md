@@ -36,7 +36,7 @@ cd server/scripts
 
 ### Encrypted Client Hello (ECH): the `ech` line
 
-Not in a release yet. When the server has an ECH key, `profile.masque` and
+From v2.3.0. When the server has an ECH key, `profile.masque` and
 `profile.client.toml` carry its config as `[tls] ech = "<base64>"`. The client
 then splits its ClientHello in two halves on UDP and on TCP: the half a
 middlebox can read holds the public name of the config, the encrypted half

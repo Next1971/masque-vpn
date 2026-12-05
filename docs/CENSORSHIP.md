@@ -9,9 +9,9 @@ any particular firewall.
 
 - The tunnel is standard HTTP/3 CONNECT-IP (RFC 9484) over QUIC, with HTTP/2
   over TCP as a fallback on the same port number.
-- Not yet released, in the source tree: the ClientHello can be encrypted with
-  ECH, QUIC version 2 is tried first, there is no probe before the handshake,
-  and the server can use a public certificate and show a website to visitors.
+- Since v2.3.0: the ClientHello can be encrypted with ECH, QUIC version 2 is
+  tried first, there is no probe before the handshake, and the server can use
+  a public certificate and show a website to visitors.
 - The project uses no custom obfuscation layer and no active attacks against
   censorship systems.
 - Whether it works on a given network depends on that network's blocking
