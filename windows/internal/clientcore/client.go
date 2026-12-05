@@ -264,20 +264,33 @@ func (s *Session) Run(ctx context.Context) error {
 // closed here — its lifecycle is managed by the platform wrapper (it created it, so it
 // also closes it, together with route rollback).
 func (s *Session) Close() error {
+	s.closeReason("client shutdown")
+	return nil
+}
+
+// Abandon closes a session the path stopped answering on. Pump treats the
+// resulting read error like any other drop and dials again.
+func (s *Session) Abandon(reason string) {
+	if reason == "" {
+		reason = "path silent"
+	}
+	s.closeReason(reason)
+}
+
+func (s *Session) closeReason(reason string) {
 	s.closeOnce.Do(func() {
 		close(s.done)
 		if s.ipconn != nil {
 			s.ipconn.Close() // sends CONNECT-IP close → server performs Release
 		}
 		if s.qconn != nil {
-			s.qconn.CloseWithError(0, "client shutdown")
+			s.qconn.CloseWithError(0, reason)
 		}
 		if s.udpConn != nil {
 			s.udpConn.Close()
 		}
-		log.Printf("session closed gracefully")
+		log.Printf("session closed (%s)", reason)
 	})
-	return nil
 }
 
 // Keepalive must be shorter than idle so PINGs reset the timeout while the

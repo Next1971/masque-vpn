@@ -34,6 +34,7 @@ Transport hardening on the server and in the shared client core. Ships as v2.3.0
 
 ### Fixed
 
+- **Windows reconnects when the server goes silent.** The Windows client did not have the QUIC silence watch that Android has since v2.1.2: after a Wi-Fi drop that left the socket open, it waited for the three-minute QUIC idle timeout and only a manual Disconnect and Connect brought it back. It now redials after 45 seconds without a packet from the server, like Android.
 - **iOS reconnects when the server goes silent.** After a Wi-Fi drop that left the socket looking ready, the app waited for the QUIC idle timeout of three minutes, because its watchdog looked at a cached RTT that stays non-zero. It now also watches for the server's packets: 25 seconds without one, with two keepalives expected in that time, is a reconnect. Android had its own data-plane watch since v2.2.0; Windows reconnects on the connection error.
 - `install.sh` and the setup helper download the v2.3.0 server by default when no binary is supplied (was v2.1.0).
 
