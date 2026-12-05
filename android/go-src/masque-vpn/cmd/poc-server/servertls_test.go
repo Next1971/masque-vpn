@@ -361,7 +361,7 @@ func TestWriteAndLoadECH(t *testing.T) {
 	if _, err := loadECHKeys(configFile, filepath.Join(dir, "other", "ech.key")); err == nil {
 		t.Fatal("accepted an ECH config that does not belong to the key")
 	}
-	if err := writeECH("144.31.19.23", filepath.Join(dir, "ip")); err == nil {
+	if err := writeECH("198.51.100.7", filepath.Join(dir, "ip")); err == nil {
 		t.Fatal("accepted an IP address as the public name")
 	}
 }
@@ -428,7 +428,7 @@ func TestCoverProxyServesSite(t *testing.T) {
 	// the origin serves the site it would have served without the VPN.
 	for host, want := range map[string]string{
 		"m1.example.com": "cover-site host=m1.example.com path=/about.html from=192.0.2.1",
-		"144.31.19.23":   "cover-site host=144.31.19.23 path=/about.html from=192.0.2.1",
+		"198.51.100.7":   "cover-site host=198.51.100.7 path=/about.html from=192.0.2.1",
 	} {
 		if w := request(http.MethodGet, host, "/about.html"); w.Code != http.StatusOK || w.Body.String() != want {
 			t.Errorf("%s: proxied status %d body %q, want %q", host, w.Code, w.Body.String(), want)
