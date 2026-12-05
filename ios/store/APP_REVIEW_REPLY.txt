@@ -65,7 +65,7 @@ The review profile points at IPv4 UDP 443 on host 144.31.19.23. One profile is f
 
 4) External services used for core functionality
 
-- The user’s own MASQUE VPN server (self-hosted QUIC/HTTP/3 CONNECT-IP). For this review, that is the dedicated demo host 144.31.19.23.
+- The user’s own MASQUE VPN server (self-hosted QUIC/HTTP/3 CONNECT-IP). For this review, that is the dedicated demo host .
 - iOS Network Extension (Packet Tunnel) — Apple platform API, not a third-party SDK.
 - DNS inside the demo profile is 1.1.1.1 (Cloudflare public DNS) as the tunnel DNS resolver only.
 
@@ -98,7 +98,7 @@ SCREEN RECORDING SHOT LIST (physical iPhone, latest iOS, Control Center → Scre
 2. Import Profile → pick review.masque from Files → “Status: profile ready”.
 3. Connect → Allow VPN.
 4. Hold on “Status: VPN active” and a Ping value (several seconds).
-5. Optional but useful: switch to Safari, open https://ifconfig.me and show 144.31.19.23, then return to MASQUE.
+5. Optional but useful: switch to Safari, open https://ifconfig.me and show, then return to MASQUE.
 6. Disconnect. Stop recording.
 
 Do not show the production VPS, other apps’ passwords, or the contents of the .masque file.
