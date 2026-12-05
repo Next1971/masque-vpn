@@ -106,6 +106,15 @@ func buildTLSConfig(p *Profile) (*tls.Config, error) {
 		}
 		tlsConf.Certificates = []tls.Certificate{clientCert}
 	}
+	if p.ECH != "" {
+		list, err := echConfigList(p.ECH)
+		if err != nil {
+			return nil, fmt.Errorf("profile: [tls].ech: %w", err)
+		}
+		// ECH is TLS 1.3 only, which both transports use anyway.
+		tlsConf.MinVersion = tls.VersionTLS13
+		tlsConf.EncryptedClientHelloConfigList = list
+	}
 	return tlsConf, nil
 }
 
@@ -114,27 +123,13 @@ func buildTLSConfig(p *Profile) (*tls.Config, error) {
 // (the core does not create TUN or modify routes). After a successful Connect,
 // the caller configures address/routes using s.AssignedPrefixes/s.Routes,
 // then starts s.Run(ctx).
+//
+// QUIC starts at once, on version 2 and with ECH when the profile has it.
+// What else is opened, and when, is dialCandidates: no reachability probe
+// is sent first.
 func Connect(ctx context.Context, p *Profile, dev tun.Device) (*Session, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
-	}
-
-	mode := TransportMode(p.Transport)
-	if mode == "tcp" {
-		log.Printf("transport tcp; opening TCP")
-		return connectTCP(ctx, p, dev)
-	}
-
-	up, err := udpReachable(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	if !up {
-		if mode == "udp" {
-			return nil, fmt.Errorf("UDP %s did not answer", p.Server)
-		}
-		log.Printf("UDP %s did not answer; opening TCP", p.Server)
-		return connectTCP(ctx, p, dev)
 	}
 
 	addrs, err := resolveDialAddrs(p.Server, p.AltPort)
@@ -147,16 +142,11 @@ func Connect(ctx context.Context, p *Profile, dev tun.Device) (*Session, error) 
 		return nil, err
 	}
 
-	var leg *quicLeg
-	if len(addrs) == 1 {
-		leg, err = listenAndDialQUIC(ctx, addrs[0], tlsConf)
-	} else {
-		leg, err = raceQUIC(ctx, addrs, tlsConf)
-	}
+	t, err := raceDials(ctx, connectDials(TransportMode(p.Transport), p, addrs, tlsConf))
 	if err != nil {
 		return nil, err
 	}
-	return finishCONNECTIP(ctx, p, leg, dev)
+	return t.session(ctx, p, dev)
 }
 
 // AttachTUN binds a TUN device to a session created with dev=nil (two-phase
@@ -298,11 +288,15 @@ const (
 	quicMaxIdleTimeout  = 3 * time.Minute
 )
 
-func newQUICConfig() *quic.Config {
+// newQUICConfig is the QUIC configuration of a dial. versions is the
+// preference order: the first opens the connection, the others follow a
+// Version Negotiation.
+func newQUICConfig(versions []quic.Version) *quic.Config {
 	return &quic.Config{
 		EnableDatagrams:   true,
 		InitialPacketSize: 1350,
 		KeepAlivePeriod:   quicKeepAlivePeriod,
 		MaxIdleTimeout:    quicMaxIdleTimeout,
+		Versions:          versions,
 	}
 }

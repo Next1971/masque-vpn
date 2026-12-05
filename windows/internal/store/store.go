@@ -471,6 +471,10 @@ func writeProfileTOML(path string, p *clientcore.Profile) error {
 	if p.AltPort > 0 {
 		alt = fmt.Sprintf("alt_port = %d\n", p.AltPort)
 	}
+	ech := ""
+	if p.ECH != "" {
+		ech = fmt.Sprintf("ech = %q\n", p.ECH)
+	}
 	body := fmt.Sprintf(`[server]
 server = %q
 server_name = %q
@@ -480,12 +484,13 @@ ca = %q
 cert = %q
 key = %q
 insecure = %t
+%s
 
 [tun]
 tun_name = %q
 mtu = %d
 dns = [%s]
-`, p.Server, p.ServerName, alt, p.CA, p.Cert, p.Key, p.Insecure, p.TUNName, p.MTU, strings.Join(dns, ", "))
+`, p.Server, p.ServerName, alt, p.CA, p.Cert, p.Key, p.Insecure, ech, p.TUNName, p.MTU, strings.Join(dns, ", "))
 	return os.WriteFile(path, []byte(body), 0600)
 }
 
@@ -514,6 +519,7 @@ func parseBundle(text, extraCA, extraCert, extraKey string) (*clientcore.Profile
 	p.Server = server
 	p.ServerName = name
 	p.AltPort = firstInt(text, "alt_port")
+	p.ECH = firstString(text, "ech")
 	if dns != "" {
 		p.DNS = []string{dns}
 	}
@@ -541,6 +547,7 @@ func parseBundleTOML(text string) (*clientcore.Profile, string, string, string, 
 		Cert     string `toml:"cert"`
 		Key      string `toml:"key"`
 		Insecure bool   `toml:"insecure"`
+		ECH      string `toml:"ech"`
 	}
 	type tunStrings struct {
 		Name string   `toml:"tun_name"`
@@ -565,7 +572,7 @@ func parseBundleTOML(text string) (*clientcore.Profile, string, string, string, 
 			return nil, "", "", "", false
 		}
 		p := &clientcore.Profile{
-			Server: server, ServerName: name, AltPort: spec.AltPort, Insecure: tls.Insecure,
+			Server: server, ServerName: name, AltPort: spec.AltPort, Insecure: tls.Insecure, ECH: tls.ECH,
 			TUNName: tunName, MTU: tunMTU, DNS: dns,
 		}
 		return p, tls.CA, tls.Cert, tls.Key, true

@@ -9,6 +9,8 @@ import (
 	"log"
 	"net"
 	"net/netip"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,7 +25,10 @@ type Config struct {
 	CAPath     string
 	CertPath   string
 	KeyPath    string
-	MTU        int
+	// ECHPath is an optional file holding the server's ECHConfigList as
+	// base64 ("" = no ECH).
+	ECHPath string
+	MTU     int
 	// AltPort is an optional second UDP port on the same host (0 = single port).
 	AltPort int
 	// BindInterface is the OS interface name for the QUIC UDP socket (iOS).
@@ -221,7 +226,7 @@ func profileFromConfig(cfg *Config) *clientcore.Profile {
 	if mtu == 0 {
 		mtu = 1340
 	}
-	return &clientcore.Profile{
+	p := &clientcore.Profile{
 		Server:        cfg.Server,
 		ServerName:    cfg.ServerName,
 		AltPort:       cfg.AltPort,
@@ -233,6 +238,15 @@ func profileFromConfig(cfg *Config) *clientcore.Profile {
 		BindInterface: cfg.BindInterface,
 		Transport:     cfg.Transport,
 	}
+	if cfg.ECHPath != "" {
+		ech, err := os.ReadFile(cfg.ECHPath)
+		if err != nil {
+			log.Printf("ECH config %s: %v (connecting without ECH)", cfg.ECHPath, err)
+		} else {
+			p.ECH = strings.TrimSpace(string(ech))
+		}
+	}
+	return p
 }
 
 func rememberAssigned(t *Tunnel, sess *clientcore.Session) {

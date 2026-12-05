@@ -38,13 +38,14 @@ import java.util.Locale
  *   ...
  *   -----END EC PRIVATE KEY-----
  *   """
+ *   ech = "AEX+DQB..."   # optional: the server's ECHConfigList, base64
  *
  * Kotlin parses this file (a minimal TOML parser for only the required keys and
- * triple quotes), writes ca/cert/key into files/profiles/<id>/, and passes the
- * paths to Go. This lets the core, which reads certificates from paths, work
- * unchanged. files/profiles/active_id in SharedPreferences names the active
- * profile. Transport, MTU, kill switch, and traffic counters are per-device
- * settings and stay global.
+ * triple quotes), writes ca/cert/key into files/profiles/<id>/ (and ech into
+ * ech.txt when present), and passes the paths to Go. This lets the core, which
+ * reads certificates from paths, work unchanged. files/profiles/active_id in
+ * SharedPreferences names the active profile. Transport, MTU, kill switch, and
+ * traffic counters are per-device settings and stay global.
  */
 data class Profile(
     val server: String,
@@ -54,6 +55,8 @@ data class Profile(
     val caPath: String,
     val certPath: String,
     val keyPath: String,
+    /** File with the server's ECHConfigList (base64); empty when the profile has none. */
+    val echPath: String = "",
 )
 
 /** One stored profile, for pickers. */
@@ -306,16 +309,20 @@ object ProfileStore {
             val ca = extractBlock(content, "ca") ?: return Result.failure(IllegalArgumentException("missing tls.ca"))
             val cert = extractBlock(content, "cert") ?: return Result.failure(IllegalArgumentException("missing tls.cert"))
             val key = extractBlock(content, "key") ?: return Result.failure(IllegalArgumentException("missing tls.key"))
+            val ech = extractValue(content, "ech")
 
             val dir = profileDir(ctx, profileId(name, cert))
             dir.mkdirs()
             File(dir, "ca.crt").writeText(ca.trim() + "\n")
             File(dir, "client.crt").writeText(cert.trim() + "\n")
             File(dir, "client.key").writeText(key.trim() + "\n")
+            // A re-import without ECH replaces the profile's earlier config.
+            val echFile = File(dir, "ech.txt")
+            if (ech.isNullOrBlank()) echFile.delete() else echFile.writeText(ech.trim() + "\n")
             File(dir, "server.txt").writeText("$server\n$name\n$dns\n$altPort\n")
             prefs(ctx).edit().putString(KEY_ACTIVE, dir.name).apply()
 
-            Log.i(TAG, "profile imported: server=$server name=$name dns=$dns alt_port=$altPort")
+            Log.i(TAG, "profile imported: server=$server name=$name dns=$dns alt_port=$altPort ech=${!ech.isNullOrBlank()}")
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "import failed", e)
@@ -340,6 +347,7 @@ object ProfileStore {
             caPath = File(dir, "ca.crt").absolutePath,
             certPath = File(dir, "client.crt").absolutePath,
             keyPath = File(dir, "client.key").absolutePath,
+            echPath = File(dir, "ech.txt").takeIf { it.exists() }?.absolutePath ?: "",
         )
     }
 

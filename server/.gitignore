@@ -6,3 +6,4 @@ out/
 *.pem
 ca.srl
 config.server.toml
+!roots/*.pem

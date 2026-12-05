@@ -38,6 +38,10 @@ Existing profiles and certificates remain unchanged. Install the v2.2.0 APK or M
 
 For earlier release details, use the [changelog](CHANGELOG.md) and the corresponding release notes.
 
+### In the source tree, not yet released
+
+The server and the clients in this repository carry transport hardening that is in no release yet: ECH on both transports with the config inside the profile, QUIC version 2 first, no probe before the handshake, a CA name per installation that the server no longer sends, and optionally a public server certificate with a cover site. Released clients connect to the new server, and a client from this tree connects to a v2.1.0 server. See [Unreleased](CHANGELOG.md#unreleased) and [what the network sees](docs/CENSORSHIP.md#what-the-network-sees).
+
 ## Choose your installation path
 
 | Path | Status and requirements | Guide |

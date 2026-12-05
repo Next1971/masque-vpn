@@ -2,10 +2,23 @@
 # MASQUE VPN server install (systemd + certs + NAT).
 # Required env: MASQUE_PORT MASQUE_HOST
 # Optional: MASQUE_ALT_PORT MASQUE_BIN GEN_CONFIG MASQUE_RELEASE MASQUE_REPO MASQUE_DIAL
+#           MASQUE_ECH_NAME MASQUE_CA_NAME
+#           MASQUE_SERVER_CERT MASQUE_SERVER_KEY MASQUE_CLIENT_ROOT MASQUE_COVER_PROXY
 # MASQUE_ALT_PORT is redirected (UDP and TCP) to MASQUE_PORT and written into
 # client profiles as alt_port. The script refuses to replace an existing CA,
 # server config, or service. It does not delete /opt/masque/clients,
 # /opt/masque/blocked_cns, or state/next_index.
+# MASQUE_ECH_NAME is the public name of the ECH config, i.e. the server name a
+# middlebox sees. It defaults to MASQUE_HOST when that is a domain; an IP
+# address cannot be one, so with an IP host ECH needs MASQUE_ECH_NAME or stays
+# off. MASQUE_CA_NAME is the Common Name of the internal CA (default
+# "<MASQUE_HOST> CA").
+# MASQUE_SERVER_CERT, MASQUE_SERVER_KEY and MASQUE_CLIENT_ROOT point at a
+# public certificate already on the server (Let's Encrypt and the like, cert
+# and chain in PEM) and at the root the clients trust for it. Without them the
+# server certificate is made from the internal CA. MASQUE_COVER_PROXY is a web
+# server on the host (http://127.0.0.1:8080 and the like) whose site answers
+# every request that is not a VPN session.
 # If MASQUE_BIN / GEN_CONFIG are not already on disk (masque-setup.exe uploads
 # them), the script downloads vpn-server-linux-* and gen-config.sh from the
 # GitHub Release and checks SHA256SUMS.
@@ -36,6 +49,14 @@ if [[ -n "${MASQUE_ALT_PORT:-}" ]]; then
     echo "ERROR: MASQUE_ALT_PORT must be a different port, and not 22" >&2
     exit 1
   fi
+fi
+if [[ -n "${MASQUE_SERVER_CERT:-}" || -n "${MASQUE_SERVER_KEY:-}" || -n "${MASQUE_CLIENT_ROOT:-}" ]]; then
+  for v in MASQUE_SERVER_CERT MASQUE_SERVER_KEY MASQUE_CLIENT_ROOT; do
+    if [[ -z "${!v:-}" ]]; then
+      echo "ERROR: a public server certificate needs $v as well (MASQUE_SERVER_CERT, MASQUE_SERVER_KEY, MASQUE_CLIENT_ROOT)" >&2
+      exit 1
+    fi
+  done
 fi
 
 if systemctl is-active --quiet masque 2>/dev/null; then
@@ -131,7 +152,8 @@ fi
 install -d -m 0755 /opt/masque/cert /opt/masque/ca
 install -m 0755 "$MASQUE_BIN" /opt/masque/vpn-server
 
-GEN_ARGS=(--host "$MASQUE_HOST" --port "$MASQUE_PORT" --out /opt/masque/generated --clients 1 --android-only)
+GEN_ARGS=(--host "$MASQUE_HOST" --port "$MASQUE_PORT" --out /opt/masque/generated --clients 1 --android-only
+          --ca-name "${MASQUE_CA_NAME:-$MASQUE_HOST CA}" --ech-bin /opt/masque/vpn-server)
 if [[ -n "${MASQUE_IP:-}" ]]; then
   GEN_ARGS+=(--ip "$MASQUE_IP")
 fi
@@ -140,6 +162,15 @@ if [[ -n "${MASQUE_DIAL:-}" ]]; then
 fi
 if [[ -n "${MASQUE_ALT_PORT:-}" ]]; then
   GEN_ARGS+=(--alt-port "$MASQUE_ALT_PORT")
+fi
+if [[ -n "${MASQUE_ECH_NAME:-}" ]]; then
+  GEN_ARGS+=(--ech-name "$MASQUE_ECH_NAME")
+fi
+if [[ -n "${MASQUE_SERVER_CERT:-}" ]]; then
+  GEN_ARGS+=(--server-cert "$MASQUE_SERVER_CERT" --server-key "$MASQUE_SERVER_KEY" --client-root "$MASQUE_CLIENT_ROOT")
+fi
+if [[ -n "${MASQUE_COVER_PROXY:-}" ]]; then
+  GEN_ARGS+=(--cover-proxy "$MASQUE_COVER_PROXY")
 fi
 bash "$GEN_CONFIG" "${GEN_ARGS[@]}"
 
@@ -156,11 +187,24 @@ fi
 install -m 0755 "$GEN_CONFIG" /opt/masque/gen-config.sh
 
 install -m 0644 /opt/masque/generated/server/config.server.toml /opt/masque/config.server.toml
-install -m 0644 /opt/masque/generated/server/server.crt /opt/masque/cert/server.crt
-install -m 0600 /opt/masque/generated/server/server.key /opt/masque/cert/server.key
+# With a public certificate the config points at it where the ACME client
+# keeps it renewed; the server reloads it when the files change.
+if [[ -z "${MASQUE_SERVER_CERT:-}" ]]; then
+  install -m 0644 /opt/masque/generated/server/server.crt /opt/masque/cert/server.crt
+  install -m 0600 /opt/masque/generated/server/server.key /opt/masque/cert/server.key
+fi
 install -m 0644 /opt/masque/generated/server/ca.crt /opt/masque/cert/ca.crt
 install -m 0644 /opt/masque/generated/ca/ca.crt /opt/masque/ca/ca.crt
 install -m 0600 /opt/masque/generated/ca/ca.key /opt/masque/ca/ca.key
+if [[ -f /opt/masque/generated/server/ech.key ]]; then
+  install -m 0600 /opt/masque/generated/server/ech.key /opt/masque/cert/ech.key
+  install -m 0644 /opt/masque/generated/server/echconfig.der /opt/masque/cert/echconfig.der
+  # Kept beside the CA so profiles issued later carry the same ECH config.
+  install -m 0644 /opt/masque/generated/ca/echconfig.der /opt/masque/ca/echconfig.der
+fi
+if [[ -f /opt/masque/generated/ca/client-root.crt ]]; then
+  install -m 0644 /opt/masque/generated/ca/client-root.crt /opt/masque/ca/client-root.crt
+fi
 
 cat > /etc/sysctl.d/99-masque-udp.conf << 'EOF'
 net.core.rmem_max = 67108864
@@ -260,5 +304,8 @@ if [[ -n "${MASQUE_ALT_PORT:-}" ]]; then
     exit 1
   fi
   echo "ALT_REDIRECT_OK ${MASQUE_ALT_PORT} -> ${MASQUE_PORT}"
+fi
+if [[ -f /opt/masque/cert/echconfig.der ]]; then
+  echo "ECH_OK /opt/masque/cert/echconfig.der (profiles carry it as [tls].ech)"
 fi
 echo "LISTEN_OK"

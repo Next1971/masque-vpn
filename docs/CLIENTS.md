@@ -29,6 +29,37 @@ cd server/scripts
 - `--alt-port` — optional second UDP port in client profiles (`alt_port`, v1.5.4+).
 - `--port` — UDP port the server listens on.
 - `--clients N` — how many client bundles to generate.
+- `--ech-bin PATH` — the server binary; when given, the generator makes the
+  server's ECH key and every profile carries its config (see below).
+  `--ech-name` sets the public name, `--no-ech` leaves ECH off.
+- `--ca-name NAME` — Common Name of the internal CA (default `<host> CA`).
+
+### Encrypted Client Hello (ECH): the `ech` line
+
+Not in a release yet. When the server has an ECH key, `profile.masque` and
+`profile.client.toml` carry its config as `[tls] ech = "<base64>"`. The client
+then splits its ClientHello in two halves on UDP and on TCP: the half a
+middlebox can read holds the public name of the config, the encrypted half
+the server's name. Remove the line to turn ECH off for that device; nothing
+is looked up in DNS. Details are in [what the network
+sees](CENSORSHIP.md#what-the-network-sees).
+
+- The Windows setup app, `issue-client.sh`, and `--reuse-ca` pick the server's
+  config up automatically (`cert/echconfig.der`, or `echconfig.der` beside the
+  reused CA). Point at another file with `--ech-config FILE`.
+- Profiles issued before ECH was added keep working, without ECH.
+- Apps released before this change import a profile with an `ech` line and
+  ignore the key. Console clients built before it reject the line as an
+  unknown key: remove it or rebuild the client.
+
+### How a client connects
+
+With Automatic, a client built from this tree starts QUIC version 2 at once,
+adds QUIC version 1 after one second and TCP after 1.2 seconds; the first
+finished handshake wins and the others are dropped. When the profile has ECH,
+a TCP connection without ECH joins 4 seconds in, so a server that rejects the
+config still leaves a way in. UDP only never opens TCP; TCP only starts at
+once. There is no probe before the handshake any more.
 
 Output lands in `./out`:
 

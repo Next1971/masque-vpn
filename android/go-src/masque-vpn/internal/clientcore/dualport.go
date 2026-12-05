@@ -48,18 +48,35 @@ func (l *quicLeg) close() {
 	}
 }
 
-func (l *quicLeg) dial(ctx context.Context, udpAddr *net.UDPAddr, tlsConf *tls.Config) error {
-	qconn, err := quic.Dial(ctx, l.packetConn, udpAddr, tlsConf, newQUICConfig())
+// dial opens the QUIC connection. A server that rejects the ECH config gets
+// a second handshake without it, on a new connection.
+func (l *quicLeg) dial(ctx context.Context, udpAddr *net.UDPAddr, tlsConf *tls.Config, versions []quic.Version) error {
+	qconn, err := quic.Dial(ctx, l.packetConn, udpAddr, tlsConf, newQUICConfig(versions))
+	if echRejected(err) && hasECH(tlsConf) {
+		log.Print(echRejectedLog)
+		qconn, err = quic.Dial(ctx, l.packetConn, udpAddr, withoutECH(tlsConf), newQUICConfig(versions))
+	}
 	if err != nil {
 		return fmt.Errorf("QUIC dial: %w", err)
 	}
 	l.qconn = qconn
 	l.addr = udpAddr.String()
-	log.Printf("QUIC connection established to %s", l.addr)
+	cs := qconn.ConnectionState()
+	log.Printf("QUIC connection established to %s (%s)", l.addr, cs.Version)
+	if cs.TLS.ECHAccepted {
+		log.Print("ECH accepted: the server name is encrypted in the ClientHello")
+	}
 	return nil
 }
 
-func listenAndDialQUIC(ctx context.Context, p *Profile, udpAddr *net.UDPAddr, tlsConf *tls.Config) (*quicLeg, error) {
+// session is the CONNECT-IP setup that follows the handshake.
+func (l *quicLeg) session(ctx context.Context, p *Profile, dev tun.Device) (*Session, error) {
+	return finishCONNECTIP(ctx, p, l, dev)
+}
+
+func (l *quicLeg) abort() { l.close() }
+
+func listenAndDialQUIC(ctx context.Context, p *Profile, udpAddr *net.UDPAddr, tlsConf *tls.Config, versions []quic.Version) (*quicLeg, error) {
 	udpConn, err := listenUDPFor(udpAddr)
 	if err != nil {
 		return nil, fmt.Errorf("listen UDP: %w", err)
@@ -68,7 +85,7 @@ func listenAndDialQUIC(ctx context.Context, p *Profile, udpAddr *net.UDPAddr, tl
 	if err := bindUDPToInterface(udpConn, p.BindInterface); err != nil {
 		log.Printf("bind UDP to %q failed (continuing): %v", p.BindInterface, err)
 	}
-	if err := leg.dial(ctx, udpAddr, tlsConf); err != nil {
+	if err := leg.dial(ctx, udpAddr, tlsConf, versions); err != nil {
 		leg.close()
 		return nil, err
 	}
@@ -77,7 +94,7 @@ func listenAndDialQUIC(ctx context.Context, p *Profile, udpAddr *net.UDPAddr, tl
 
 // raceQUIC dials every addr at once. The first successful QUIC handshake wins;
 // the loser is closed before CONNECT-IP so the server session map is not stolen.
-func raceQUIC(ctx context.Context, p *Profile, addrs []*net.UDPAddr, tlsConf *tls.Config) (*quicLeg, error) {
+func raceQUIC(ctx context.Context, p *Profile, addrs []*net.UDPAddr, tlsConf *tls.Config, versions []quic.Version) (*quicLeg, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -90,7 +107,7 @@ func raceQUIC(ctx context.Context, p *Profile, addrs []*net.UDPAddr, tlsConf *tl
 	for _, addr := range addrs {
 		addr := addr
 		go func() {
-			leg, err := listenAndDialQUIC(ctx, p, addr, tlsConf)
+			leg, err := listenAndDialQUIC(ctx, p, addr, tlsConf, versions)
 			ch <- outcome{leg: leg, err: err, addr: addr.String()}
 		}()
 	}

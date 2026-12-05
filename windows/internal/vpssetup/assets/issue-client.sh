@@ -26,6 +26,12 @@ if [[ -f "${ROOT}/state/alt_port" ]]; then
   fi
 fi
 
+# New profiles carry the server's ECH config when it has one.
+ECH_ARGS=()
+if [[ -f "${ROOT}/cert/echconfig.der" ]]; then
+  ECH_ARGS=(--ech-config "${ROOT}/cert/echconfig.der")
+fi
+
 install -d -m 0755 "${ROOT}/state" "${ROOT}/clients"
 if [[ ! -f "$STATE" ]]; then
   echo 9 > "$STATE"
@@ -46,7 +52,7 @@ fi
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 
-bash "$GEN" --host "$HOST" --port "$PORT" "${ALT_ARGS[@]}" --reuse-ca "$CA" \
+bash "$GEN" --host "$HOST" --port "$PORT" "${ALT_ARGS[@]}" "${ECH_ARGS[@]}" --reuse-ca "$CA" \
   --client-only --android-only --index "$NEXT" --out "$OUT"
 
 install -d -m 0755 "${ROOT}/clients/${NEXT}"

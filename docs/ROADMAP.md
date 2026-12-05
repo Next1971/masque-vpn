@@ -61,6 +61,18 @@ Both committed items shipped in [v2.2.0](../../../releases/tag/v2.2.0).
   - Switching to another profile while connected disconnects first, after a confirmation dialog. Transport, MTU, and kill switch remain global per-device settings in this release, and traffic statistics remain cumulative. This is client-side storage of already issued profiles; it does not change server-side issuance numbering (masque-client-N) or the bootstrap profile flow.
 - [x] masque-setup.exe fixes, already implemented on the working branch: the embedded install script downloads the [v2.1.0](../../../releases/tag/v2.1.0) server by default (it previously fell back to v2.0.0 when no Linux binary sat beside the EXE), and the wizard window and profile QR dialog fit smaller 14-inch displays. These changes ship in the v2.2 assets; the v2.1.0 release asset was replaced in November 2026.
 
+## Transport hardening: implemented, not yet released
+
+In the source tree since 4 December 2026; see [Unreleased](../CHANGELOG.md#unreleased). Verified on one Ubuntu server and one Windows client path, with packet captures on the server.
+
+- [x] ECH on both transports, with the config carried in profiles rather than DNS. The public name defaults to the server's domain, can be another domain of the same operator, and is never Cloudflare's. A profile without the key connects as before, and a client whose config the server rejects reconnects without ECH.
+- [x] QUIC version 2 first, version 1 one second later.
+- [x] No probe before the handshake: the signature datagrams from a fresh socket are gone, and Automatic starts QUIC at once and adds TCP after 1.2 s.
+- [x] A CA name per installation, and no CA name in the CertificateRequest on either transport.
+- [x] An optional public server certificate with a cover site: Let's Encrypt roots in `server/roots/`, certificate reload, and `tls.cover_proxy`.
+
+Not done from the review of 3 December 2026: keepalive jitter, a TCP ClientHello that does not look like Go's (uTLS needs a fork on the QUIC side), capsule padding, port hopping, and encrypted DNS for the server name. Running the server on 443 is a deployment choice, described in the [server guide](../server/README.md).
+
 ## Planned work
 
 No committed release numbers or dates are assigned to the items below.

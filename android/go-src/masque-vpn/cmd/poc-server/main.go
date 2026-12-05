@@ -3,6 +3,13 @@
 // Capabilities (stages C1→T1→mTLS→TUN→E1):
 //   - real QUIC/HTTP3 + CONNECT-IP handshake (HTTP/3 stream hijacking);
 //   - mTLS (-client-ca / tls.client_ca flag): mutual authentication;
+//   - ECH (tls.ech_config + tls.ech_key, or -ech-config/-ech-key): the
+//     client's real server name is encrypted inside an outer ClientHello
+//     that shows the ECH public name; "-gen-ech" creates the key files;
+//   - public certificates (tls.cert/key point at any certificate; files are
+//     reloaded when an ACME client renews them);
+//   - a cover site (tls.cover_proxy): non-VPN requests are reverse-proxied
+//     to a local web server instead of the built-in page;
 //   - TUN forwarding (wireguard/tun): real conn↔masque0↔NAT traffic forwarding;
 //   - IP pool (E1): dynamic address assignment to multiple clients;
 //   - config.toml (E1): -config reads everything from TOML; without -config, flags are used.
@@ -62,9 +69,27 @@ func main() {
 		tunAddrV6  = flag.String("tun-addr-v6", "", "optional IPv6 CIDR on the TUN (empty = IPv4-only)")
 		poolCIDRV6 = flag.String("pool-v6", "", "optional IPv6 CIDR pool for clients")
 		routeV6Str = flag.String("route-v6", "::/0", "IPv6 route advertised when a v6 pool is set")
+		echConfig  = flag.String("ech-config", "", "ECHConfigList or ECHConfig file (DER), enables Encrypted Client Hello with -ech-key")
+		echKey     = flag.String("ech-key", "", "ECH private key (PKCS#8 X25519, PEM)")
+		coverProxy = flag.String("cover-proxy", "", "http:// or https:// origin that answers non-VPN requests (default: built-in page)")
 		configPath = flag.String("config", "", "path to config.toml (overrides individual flags)")
+
+		// -gen-ech is a command of its own: it writes the ECH files and exits.
+		genECH  = flag.Bool("gen-ech", false, "generate an ECH key pair and config into -ech-out, then exit")
+		echName = flag.String("ech-name", "", "public name for -gen-ech (a domain name covered by the server certificate)")
+		echOut  = flag.String("ech-out", "cert", "directory for -gen-ech output (echconfig.der, ech.key)")
 	)
 	flag.Parse()
+
+	if *genECH {
+		if *echName == "" {
+			log.Fatal("-gen-ech needs -ech-name")
+		}
+		if err := writeECH(*echName, *echOut); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 
 	var cfg serverConfig
 
@@ -81,6 +106,7 @@ func main() {
 		cfg = serverConfig{
 			bind: c.Server.Bind, certFile: c.TLS.Cert, keyFile: c.TLS.Key,
 			serverName: c.Server.ServerName, clientCA: c.TLS.ClientCA,
+			echConfig: c.TLS.ECHConfig, echKey: c.TLS.ECHKey, coverProxy: c.TLS.CoverProxy,
 			tunName: c.TUN.Name, tunAddr: c.Network.TunAddr, tunAddrV6: c.Network.TunAddrV6,
 			mtu: c.TUN.MTU, poolCIDR: c.Network.PoolCIDR, poolCIDRV6: c.Network.PoolCIDRV6,
 			route:   routePrefix,
@@ -103,6 +129,7 @@ func main() {
 		cfg = serverConfig{
 			bind: *bind, certFile: *certFile, keyFile: *keyFile,
 			serverName: *serverName, clientCA: *clientCA,
+			echConfig: *echConfig, echKey: *echKey, coverProxy: *coverProxy,
 			tunName: *tunName, tunAddr: *tunAddr, tunAddrV6: *tunAddrV6,
 			mtu: *mtu, poolCIDR: *poolCIDR, poolCIDRV6: *poolCIDRV6,
 			route:   routePrefix,
@@ -132,6 +159,7 @@ func main() {
 
 type serverConfig struct {
 	bind, certFile, keyFile, serverName, clientCA string
+	echConfig, echKey, coverProxy                 string
 	tunName, tunAddr, tunAddrV6                   string
 	mtu                                           int
 	poolCIDR, poolCIDRV6                          string
@@ -331,15 +359,14 @@ func run(cfg serverConfig) error {
 	}
 	defer udpConn.Close()
 
-	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+	certs, err := newCertReloader(certFile, keyFile)
 	if err != nil {
 		return fmt.Errorf("load TLS keypair: %w", err)
 	}
 
-	tlsConf := &tls.Config{Certificates: []tls.Certificate{cert}}
-
-	// UDP still requires a client certificate. TCP asks for one and checks it
-	// after the handshake, so a browser or a probe can still receive the site.
+	// UDP still requires a client certificate; serverTLS verifies it. TCP asks
+	// for one and checks it after the handshake, so a browser or a probe can
+	// still receive the site.
 	var caPool *x509.CertPool
 	if clientCA != "" {
 		caPEM, err := os.ReadFile(clientCA)
@@ -350,22 +377,34 @@ func run(cfg serverConfig) error {
 		if !caPool.AppendCertsFromPEM(caPEM) {
 			return fmt.Errorf("failed to parse client CA %q", clientCA)
 		}
-		tlsConf.ClientCAs = caPool
-		tlsConf.ClientAuth = tls.RequireAndVerifyClientCert
 		log.Printf("UDP mTLS ENABLED: requiring client cert signed by %s", clientCA)
+		log.Printf("TCP client certificate is optional; tunnel requires %s", clientCA)
+	}
+
+	var echKeys []tls.EncryptedClientHelloKey
+	if cfg.echConfig != "" || cfg.echKey != "" {
+		if echKeys, err = loadECHKeys(cfg.echConfig, cfg.echKey); err != nil {
+			return err
+		}
+		log.Printf("ECH ENABLED: the server name is encrypted inside the ClientHello")
+	}
+
+	var cover http.Handler
+	if cfg.coverProxy != "" {
+		if cover, err = newCoverProxy(cfg.coverProxy); err != nil {
+			return err
+		}
+		log.Printf("TCP requests that do not open a tunnel are proxied to %s", cfg.coverProxy)
 	}
 
 	// URI template used by the client to access the proxy (RFC 9484 §3).
 	template := uritemplate.MustNew(fmt.Sprintf("https://%s/vpn", serverName))
 
-	// Clone before HTTP/3 adjusts NextProtos. TCP keeps the same certificate.
-	// A missing or foreign client certificate stays on the connection and is
-	// answered with the site instead of a tunnel.
-	tcpTLS := tlsConf.Clone()
-	if caPool != nil {
-		tcpTLS.ClientAuth = tls.RequestClientCert
-		log.Printf("TCP client certificate is optional; tunnel requires %s", clientCA)
-	}
+	// TCP is derived before HTTP/3 adjusts NextProtos and keeps the same
+	// certificate. A missing or foreign client certificate stays on the
+	// connection and is answered with the site instead of a tunnel.
+	tlsConf := serverTLS(certs, caPool, echKeys)
+	tcpTLS := tcpTLSConfig(tlsConf)
 
 	ln, err := quic.ListenEarly(
 		udpConn,
@@ -484,7 +523,7 @@ func run(cfg serverConfig) error {
 		log.Printf("TCP HTTP/2 CONNECT-IP listening on %s", tcpLn.Addr())
 		go func() {
 			err := serveTCP(ctx, tcpLn, tcpTLS, tcpConnect{
-				blocked: blocked, clientCAs: caPool,
+				blocked: blocked, clientCAs: caPool, cover: cover,
 				pool: pool, poolV6: poolV6,
 				assign: assign, route: route, routeV6: cfg.routeV6,
 				tunDev: tunDev, router: router, mtu: cfg.mtu, live: live,

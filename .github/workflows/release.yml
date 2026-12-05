@@ -44,10 +44,11 @@ jobs:
         run: |
           install -m 0755 server/install.sh dist/install.sh
           install -m 0755 server/scripts/gen-config.sh dist/gen-config.sh
+          install -m 0644 server/roots/letsencrypt-roots.pem dist/letsencrypt-roots.pem
 
       - name: SHA256SUMS
         working-directory: dist
-        run: sha256sum vpn-server-linux-amd64 vpn-server-linux-arm64 install.sh gen-config.sh | tee SHA256SUMS
+        run: sha256sum vpn-server-linux-amd64 vpn-server-linux-arm64 install.sh gen-config.sh letsencrypt-roots.pem | tee SHA256SUMS
 
       - name: Sigstore / GitHub artifact attestations
         uses: actions/attest-build-provenance@v4
@@ -57,6 +58,7 @@ jobs:
             dist/vpn-server-linux-arm64
             dist/install.sh
             dist/gen-config.sh
+            dist/letsencrypt-roots.pem
 
       - name: Publish to GitHub Release
         env:
@@ -71,13 +73,13 @@ jobs:
           NOTES="release/${TAG}/RELEASE-NOTES.md"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/vpn-server-linux-amd64 dist/vpn-server-linux-arm64 \
-              dist/install.sh dist/gen-config.sh dist/SHA256SUMS --clobber
+              dist/install.sh dist/gen-config.sh dist/letsencrypt-roots.pem dist/SHA256SUMS --clobber
           elif [ -f "$NOTES" ]; then
             gh release create "$TAG" dist/vpn-server-linux-amd64 dist/vpn-server-linux-arm64 \
-              dist/install.sh dist/gen-config.sh dist/SHA256SUMS \
+              dist/install.sh dist/gen-config.sh dist/letsencrypt-roots.pem dist/SHA256SUMS \
               --prerelease --title "$TAG (pre-release)" --notes-file "$NOTES"
           else
             gh release create "$TAG" dist/vpn-server-linux-amd64 dist/vpn-server-linux-arm64 \
-              dist/install.sh dist/gen-config.sh dist/SHA256SUMS \
+              dist/install.sh dist/gen-config.sh dist/letsencrypt-roots.pem dist/SHA256SUMS \
               --prerelease --title "$TAG (pre-release)" --notes "Linux server packaging for $TAG."
           fi
