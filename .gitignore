@@ -20,6 +20,9 @@ ca.srl
 profile.client.toml
 **/uploaded_profile.toml
 
+# Local experiments: real profiles with private keys, server configs, captures
+local-experiments/
+
 # Locally built Linux server binaries (attach to a GitHub Release, do not commit)
 dist-server/
 /vpn-server

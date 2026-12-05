@@ -68,7 +68,7 @@ func TestValidateListRejectsGarbage(t *testing.T) {
 func TestGenerateRejectsUnusableNames(t *testing.T) {
 	// crypto/tls skips configs whose public name is not a DNS name with a
 	// dot, and RFC 9849 forbids an IP address.
-	for _, name := range []string{"", "localhost", "144.31.19.23", "-bad.example.com", "bad..example.com", "example.com.", "bad_label.example.com", "exa mple.com", strings.Repeat("a.", 127) + "com"} {
+	for _, name := range []string{"", "localhost", "198.51.100.7", "-bad.example.com", "bad..example.com", "example.com.", "bad_label.example.com", "exa mple.com", strings.Repeat("a.", 127) + "com"} {
 		if _, err := Generate(name); err == nil {
 			t.Errorf("public name %q was accepted", name)
 		}
