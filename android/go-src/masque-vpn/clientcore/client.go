@@ -53,8 +53,11 @@ type Session struct {
 	ownUDP     bool
 	qconn      *quic.Conn
 	tcpConn    *net.TCPConn
-	ipconn     packetSession
-	dev        tun.Device
+	// isTCP is set for every TCP session; tcpConn only when the socket is a
+	// plain *net.TCPConn (iOS passes a Network Extension wrapper).
+	isTCP  bool
+	ipconn packetSession
+	dev    tun.Device
 
 	// AssignedPrefixes are addresses assigned to the client by the server (for
 	// TUN and route configuration by the platform wrapper).
@@ -219,7 +222,7 @@ func (s *Session) TransportName() string {
 	if s == nil {
 		return ""
 	}
-	if s.tcpConn != nil {
+	if s.isTCP || s.tcpConn != nil {
 		return "tcp"
 	}
 	return "udp"
@@ -416,11 +419,11 @@ func (s *Session) closeReason(reason string) {
 // peers, so the server follows. Android still has to keep the process awake
 // (partial wake lock); a frozen process never sends these PINGs.
 const (
-	quicKeepAlivePeriod     = 15 * time.Second
-	quicMinIdleTimeout      = 25 * time.Second
-	quicMaxIdleTimeout      = 50 * time.Second
-	tcpMinPingInterval = 12 * time.Second
-	tcpMaxPingInterval = 28 * time.Second
+	quicKeepAlivePeriod = 15 * time.Second
+	quicMinIdleTimeout  = 25 * time.Second
+	quicMaxIdleTimeout  = 50 * time.Second
+	tcpMinPingInterval  = 12 * time.Second
+	tcpMaxPingInterval  = 28 * time.Second
 )
 
 func jitteredIdleTimeout() time.Duration {

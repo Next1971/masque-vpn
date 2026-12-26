@@ -436,14 +436,12 @@ func (l *echDroppingListener) Accept() (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	first := make([]byte, 4096)
-	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
-	n, rerr := c.Read(first)
-	_ = c.SetReadDeadline(time.Time{})
-	if rerr == nil && clientHelloOffersECH(first[:n]) {
+	// The client sends the ClientHello in two segments: read the whole record.
+	first, rerr := readFirstRecord(c)
+	if rerr == nil && clientHelloOffersECH(first) {
 		return &blackholeConn{Conn: c}, nil
 	}
-	return &prefixConn{Conn: c, r: io.MultiReader(bytes.NewReader(first[:n]), c)}, nil
+	return &prefixConn{Conn: c, r: io.MultiReader(bytes.NewReader(first), c)}, nil
 }
 
 type prefixConn struct {
@@ -511,6 +509,28 @@ func TestProfileECH(t *testing.T) {
 	}
 	if got.ECH != base64.StdEncoding.EncodeToString(srv.key.ConfigList) {
 		t.Fatalf("loaded ECH %q", got.ECH)
+	}
+}
+
+// readFirstRecord reads the first TLS record of a connection, however many
+// segments it arrives in.
+func readFirstRecord(c net.Conn) ([]byte, error) {
+	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+	defer c.SetReadDeadline(time.Time{})
+	buf := make([]byte, 0, 4096)
+	tmp := make([]byte, 4096)
+	for {
+		n, err := c.Read(tmp)
+		buf = append(buf, tmp[:n]...)
+		if err != nil {
+			return buf, err
+		}
+		if len(buf) >= 5 && len(buf) >= 5+int(binary.BigEndian.Uint16(buf[3:5])) {
+			return buf, nil
+		}
+		if len(buf) > 1<<15 {
+			return buf, nil
+		}
 	}
 }
 
