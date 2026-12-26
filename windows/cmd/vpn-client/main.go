@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"golang.zx2c4.com/wireguard/tun"
-	clientcore "masque-client/internal/clientcore"
+	clientcore "github.com/Next1971/masque-vpn/clientcore"
 )
 
 func main() {

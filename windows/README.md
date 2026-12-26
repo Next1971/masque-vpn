@@ -70,7 +70,7 @@ A helper reachability result does not replace authenticated UDP/TCP tests from t
 | cmd/vpn-gui/ | Fyne GUI |
 | cmd/vpn-setup/ | VPS installer |
 | cmd/vpn-client/ | Console/debug client and service commands |
-| internal/clientcore/ | Tunnel connectivity and forwarding |
+| (shared core) | Tunnel connectivity and forwarding live in `android/go-src/masque-vpn/clientcore` and are used by every client through a `replace` in `go.mod` |
 | internal/engine/, ipc/, store/, winnet/ | Lifecycle, named pipe, profile storage, Wintun/routes/DNS |
 | internal/vpssetup/ | SSH deployment helper |
 | installer/ | WiX MSI packaging |

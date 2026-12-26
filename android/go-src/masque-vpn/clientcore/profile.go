@@ -35,6 +35,15 @@ type Profile struct {
 	// AltPort, if set, is a second UDP port on the same host. Connect races
 	// both; the first QUIC handshake wins. Zero means single-port (v1.5.3).
 	AltPort int `toml:"alt_port"`
+	// HopPorts is a port range "FIRST-LAST" on the server's host, which
+	// install.sh redirects to the server's port. Every connection draws one
+	// port of it and goes there first; the profile ports follow when it does
+	// not answer. Empty = no range.
+	HopPorts string `toml:"hop_ports"`
+	// Lookup is how the server's name is resolved: "doh" (also empty) over
+	// DNS-over-HTTPS with the system resolver as the fallback, "system"
+	// through the system resolver only.
+	Lookup string `toml:"lookup"`
 
 	// [tls] — mTLS material (paths to PEM files, NOT inline secrets)
 	CA       string `toml:"ca"`       // CA for server certificate verification
@@ -66,6 +75,8 @@ type tomlProfile struct {
 		Server     string `toml:"server"`
 		ServerName string `toml:"server_name"`
 		AltPort    int    `toml:"alt_port"`
+		HopPorts   string `toml:"hop_ports"`
+		Lookup     string `toml:"lookup"`
 	} `toml:"server"`
 	TLS struct {
 		CA       string `toml:"ca"`
@@ -97,6 +108,8 @@ func LoadProfile(path string) (*Profile, error) {
 		Server:     tp.Server.Server,
 		ServerName: tp.Server.ServerName,
 		AltPort:    tp.Server.AltPort,
+		HopPorts:   tp.Server.HopPorts,
+		Lookup:     tp.Server.Lookup,
 		CA:         tp.TLS.CA,
 		Cert:       tp.TLS.Cert,
 		Key:        tp.TLS.Key,
@@ -129,6 +142,14 @@ func (p *Profile) Validate() error {
 	}
 	if err := validateAltPort(p.Server, p.AltPort); err != nil {
 		return err
+	}
+	if err := validateHopPorts(p.Server, p.HopPorts); err != nil {
+		return err
+	}
+	switch p.Lookup {
+	case "", "doh", "system":
+	default:
+		return fmt.Errorf("profile: [server].lookup %q must be doh or system", p.Lookup)
 	}
 	if p.ECH != "" {
 		if _, err := echConfigList(p.ECH); err != nil {

@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
-	"masque-client/internal/clientcore"
+	"github.com/Next1971/masque-vpn/clientcore"
 )
 
 type Settings struct {

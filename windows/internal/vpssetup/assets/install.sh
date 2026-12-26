@@ -4,6 +4,10 @@
 # Optional: MASQUE_ALT_PORT MASQUE_BIN GEN_CONFIG MASQUE_RELEASE MASQUE_REPO MASQUE_DIAL
 #           MASQUE_ECH_NAME MASQUE_CA_NAME
 #           MASQUE_SERVER_CERT MASQUE_SERVER_KEY MASQUE_CLIENT_ROOT MASQUE_COVER_PROXY
+# MASQUE_HOP_PORTS is a port range, FIRST-LAST (for example 20000-29999), that
+# is redirected (UDP and TCP) to MASQUE_PORT as a whole and written into
+# client profiles as hop_ports. Clients pick a different port of it for every
+# connection, so a block of single ports does not reach them.
 # MASQUE_ALT_PORT is redirected (UDP and TCP) to MASQUE_PORT and written into
 # client profiles as alt_port. The script refuses to replace an existing CA,
 # server config, or service. It does not delete /opt/masque/clients,
@@ -47,6 +51,26 @@ if [[ -n "${MASQUE_ALT_PORT:-}" ]]; then
   fi
   if [[ "$MASQUE_ALT_PORT" == "$MASQUE_PORT" || "$MASQUE_ALT_PORT" == "22" ]]; then
     echo "ERROR: MASQUE_ALT_PORT must be a different port, and not 22" >&2
+    exit 1
+  fi
+fi
+
+HOP_FIRST=0
+HOP_LAST=0
+if [[ -n "${MASQUE_HOP_PORTS:-}" ]]; then
+  if [[ ! "$MASQUE_HOP_PORTS" =~ ^[0-9]{1,5}-[0-9]{1,5}$ ]]; then
+    echo "ERROR: invalid MASQUE_HOP_PORTS (FIRST-LAST, for example 20000-29999)" >&2
+    exit 1
+  fi
+  HOP_FIRST=$((10#${MASQUE_HOP_PORTS%-*}))
+  HOP_LAST=$((10#${MASQUE_HOP_PORTS#*-}))
+  if (( HOP_FIRST < 1 || HOP_LAST > 65535 || HOP_FIRST > HOP_LAST )); then
+    echo "ERROR: invalid MASQUE_HOP_PORTS (FIRST-LAST, for example 20000-29999)" >&2
+    exit 1
+  fi
+  # Port 22 redirected would lock SSH out; the listen port redirects to itself.
+  if (( (HOP_FIRST <= 22 && HOP_LAST >= 22) || (HOP_FIRST <= MASQUE_PORT && HOP_LAST >= MASQUE_PORT) )); then
+    echo "ERROR: MASQUE_HOP_PORTS must not include port 22 or ${MASQUE_PORT}" >&2
     exit 1
   fi
 fi
@@ -163,6 +187,9 @@ fi
 if [[ -n "${MASQUE_ALT_PORT:-}" ]]; then
   GEN_ARGS+=(--alt-port "$MASQUE_ALT_PORT")
 fi
+if [[ -n "${MASQUE_HOP_PORTS:-}" ]]; then
+  GEN_ARGS+=(--hop-ports "${HOP_FIRST}-${HOP_LAST}")
+fi
 if [[ -n "${MASQUE_ECH_NAME:-}" ]]; then
   GEN_ARGS+=(--ech-name "$MASQUE_ECH_NAME")
 fi
@@ -183,6 +210,10 @@ fi
 if [[ -n "${MASQUE_ALT_PORT:-}" ]]; then
   printf '%s\n' "$MASQUE_ALT_PORT" > /opt/masque/state/alt_port
   chmod 0644 /opt/masque/state/alt_port
+fi
+if [[ -n "${MASQUE_HOP_PORTS:-}" ]]; then
+  printf '%s\n' "${HOP_FIRST}-${HOP_LAST}" > /opt/masque/state/hop_ports
+  chmod 0644 /opt/masque/state/hop_ports
 fi
 install -m 0755 "$GEN_CONFIG" /opt/masque/gen-config.sh
 
@@ -220,6 +251,14 @@ ExecStartPre=/bin/sh -c 'ip6tables -t nat -C PREROUTING -p udp --dport ${MASQUE_
 ExecStartPre=/bin/sh -c 'ip6tables -t nat -C PREROUTING -p tcp --dport ${MASQUE_ALT_PORT} -j REDIRECT --to-ports ${MASQUE_PORT} 2>/dev/null || ip6tables -t nat -A PREROUTING -p tcp --dport ${MASQUE_ALT_PORT} -j REDIRECT --to-ports ${MASQUE_PORT} || true'
 "
 fi
+HOP_PRE=""
+if [[ -n "${MASQUE_HOP_PORTS:-}" ]]; then
+  HOP_PRE="ExecStartPre=/bin/sh -c 'iptables -t nat -C PREROUTING -p udp --dport ${HOP_FIRST}:${HOP_LAST} -j REDIRECT --to-ports ${MASQUE_PORT} 2>/dev/null || iptables -t nat -A PREROUTING -p udp --dport ${HOP_FIRST}:${HOP_LAST} -j REDIRECT --to-ports ${MASQUE_PORT}'
+ExecStartPre=/bin/sh -c 'iptables -t nat -C PREROUTING -p tcp --dport ${HOP_FIRST}:${HOP_LAST} -j REDIRECT --to-ports ${MASQUE_PORT} 2>/dev/null || iptables -t nat -A PREROUTING -p tcp --dport ${HOP_FIRST}:${HOP_LAST} -j REDIRECT --to-ports ${MASQUE_PORT}'
+ExecStartPre=/bin/sh -c 'ip6tables -t nat -C PREROUTING -p udp --dport ${HOP_FIRST}:${HOP_LAST} -j REDIRECT --to-ports ${MASQUE_PORT} 2>/dev/null || ip6tables -t nat -A PREROUTING -p udp --dport ${HOP_FIRST}:${HOP_LAST} -j REDIRECT --to-ports ${MASQUE_PORT}'
+ExecStartPre=/bin/sh -c 'ip6tables -t nat -C PREROUTING -p tcp --dport ${HOP_FIRST}:${HOP_LAST} -j REDIRECT --to-ports ${MASQUE_PORT} 2>/dev/null || ip6tables -t nat -A PREROUTING -p tcp --dport ${HOP_FIRST}:${HOP_LAST} -j REDIRECT --to-ports ${MASQUE_PORT}'
+"
+fi
 
 cat > /etc/systemd/system/masque.service << EOF
 [Unit]
@@ -243,7 +282,7 @@ ExecStartPre=/bin/sh -c 'iptables -C FORWARD -i masque0 -o ${WAN_IF} -j ACCEPT 2
 ExecStartPre=/bin/sh -c 'iptables -C FORWARD -i ${WAN_IF} -o masque0 -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || iptables -I FORWARD 2 -i ${WAN_IF} -o masque0 -m state --state RELATED,ESTABLISHED -j ACCEPT'
 ExecStartPre=/bin/sh -c 'ip6tables -C FORWARD -i masque0 -o ${WAN_IF} -j ACCEPT 2>/dev/null || ip6tables -I FORWARD 1 -i masque0 -o ${WAN_IF} -j ACCEPT || true'
 ExecStartPre=/bin/sh -c 'ip6tables -C FORWARD -i ${WAN_IF} -o masque0 -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || ip6tables -I FORWARD 2 -i ${WAN_IF} -o masque0 -m state --state RELATED,ESTABLISHED -j ACCEPT || true'
-${ALT_PRE}ExecStart=/opt/masque/vpn-server -config /opt/masque/config.server.toml
+${ALT_PRE}${HOP_PRE}ExecStart=/opt/masque/vpn-server -config /opt/masque/config.server.toml
 User=root
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
 DeviceAllow=/dev/net/tun rw
@@ -264,6 +303,11 @@ if command -v ufw >/dev/null 2>&1; then
     ufw allow "${MASQUE_ALT_PORT}/udp" comment 'MASQUE VPN alt' || true
     ufw allow "${MASQUE_ALT_PORT}/tcp" comment 'MASQUE VPN alt' || true
     echo "UFW: allowed UDP and TCP ${MASQUE_ALT_PORT}"
+  fi
+  if [[ -n "${MASQUE_HOP_PORTS:-}" ]]; then
+    ufw allow "${HOP_FIRST}:${HOP_LAST}/udp" comment 'MASQUE VPN port hopping' || true
+    ufw allow "${HOP_FIRST}:${HOP_LAST}/tcp" comment 'MASQUE VPN port hopping' || true
+    echo "UFW: allowed UDP and TCP ${HOP_FIRST}-${HOP_LAST}"
   fi
   # The tunnel interface itself: without this the default deny policy drops
   # what a client sends to the server's own tunnel address (for example a ping
@@ -309,6 +353,17 @@ if [[ -n "${MASQUE_ALT_PORT:-}" ]]; then
     exit 1
   fi
   echo "ALT_REDIRECT_OK ${MASQUE_ALT_PORT} -> ${MASQUE_PORT}"
+fi
+if [[ -n "${MASQUE_HOP_PORTS:-}" ]]; then
+  if ! iptables -t nat -C PREROUTING -p udp --dport "${HOP_FIRST}:${HOP_LAST}" -j REDIRECT --to-ports "${MASQUE_PORT}"; then
+    echo "ERROR: UDP redirect ${HOP_FIRST}:${HOP_LAST} -> ${MASQUE_PORT} is missing" >&2
+    exit 1
+  fi
+  if ! iptables -t nat -C PREROUTING -p tcp --dport "${HOP_FIRST}:${HOP_LAST}" -j REDIRECT --to-ports "${MASQUE_PORT}"; then
+    echo "ERROR: TCP redirect ${HOP_FIRST}:${HOP_LAST} -> ${MASQUE_PORT} is missing" >&2
+    exit 1
+  fi
+  echo "HOP_REDIRECT_OK ${HOP_FIRST}-${HOP_LAST} -> ${MASQUE_PORT}"
 fi
 if [[ -f /opt/masque/cert/echconfig.der ]]; then
   echo "ECH_OK /opt/masque/cert/echconfig.der (profiles carry it as [tls].ech)"

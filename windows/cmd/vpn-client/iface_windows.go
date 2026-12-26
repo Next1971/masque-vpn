@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"masque-client/internal/clientcore"
+	"github.com/Next1971/masque-vpn/clientcore"
 )
 
 // tunnelSubnetBits is the tunnel subnet mask (server pool 10.8.0.0/24).
