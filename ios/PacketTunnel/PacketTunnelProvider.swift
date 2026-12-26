@@ -119,7 +119,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
         let host = Self.host(of: profile.server)
         let port = Self.port(of: profile.server)
-        let ips = serverIPs(for: host)
+        let ips = serverIPs(for: host, lookup: profile.lookup)
         let serverIP = ips.first
         let remote = serverIP ?? "127.0.0.1"
 
@@ -191,7 +191,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 let host = Self.host(of: profile.server)
                 self.connectCandidates(
                     profile: profile,
-                    ips: self.serverIPs(for: host),
+                    ips: self.serverIPs(for: host, lookup: profile.lookup),
                     port: self.lastPort,
                     portNum: self.lastPortNum
                 ) { retryMsg in
@@ -1085,7 +1085,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                         let host = Self.host(of: profile.server)
                         self.connectCandidates(
                             profile: profile,
-                            ips: self.serverIPs(for: host),
+                            ips: self.serverIPs(for: host, lookup: profile.lookup),
                             port: self.lastPort,
                             portNum: self.lastPortNum
                         ) { msg in
@@ -1304,8 +1304,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     /// DNS after a path loss can sit in getaddrinfo for several seconds.
     /// A previous handshake's address is enough to dial while that finishes.
-    private func serverIPs(for host: String) -> [String] {
+    /// Unless the profile says "system", the name is first asked over HTTPS
+    /// (resolveOverHTTPS); only when that does not answer in time is
+    /// getaddrinfo asked.
+    private func serverIPs(for host: String, lookup: String = "") -> [String] {
         let cached = AppGroup.defaults.string(forKey: AppGroup.defaultsLastServerIP) ?? lastServerIP
+        if lookup != "system", !isLiteralAddress(host) {
+            let overHTTPS = resolveOverHTTPS(host, timeout: cached.isEmpty ? 1.5 : 0.8)
+            if !overHTTPS.isEmpty {
+                return Self.prefer(cached, in: overHTTPS)
+            }
+        }
         let ips = Self.resolveServers(host, timeout: cached.isEmpty ? 3 : 1)
         if ips.isEmpty {
             return cached.isEmpty ? [] : [cached]
@@ -1646,6 +1655,301 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 }
 
+// MARK: - DNS over HTTPS
+
+/// The server's name is resolved through public DNS-over-HTTPS resolvers,
+/// so the network's own resolver does not see it and a plain DNS answer
+/// cannot be rewritten on the way. The connections are NWTCPConnection, so
+/// they stay on the physical path once the default route is installed (a
+/// socket opened here would be captured by the tunnel). When they do not
+/// answer in time, getaddrinfo is asked as before.
+private let dohResolvers = ["1.1.1.1", "8.8.8.8"]
+
+private func isLiteralAddress(_ host: String) -> Bool {
+    var v6 = in6_addr()
+    var v4 = in_addr()
+    if host.withCString({ inet_pton(AF_INET6, $0, &v6) }) == 1 { return true }
+    return host.withCString({ inet_pton(AF_INET, $0, &v4) }) == 1
+}
+
+extension PacketTunnelProvider {
+    /// A and AAAA addresses of host from the public resolvers, IPv6 first;
+    /// empty when none answered within timeout. Both are asked at once and
+    /// the first answer wins.
+    func resolveOverHTTPS(_ host: String, timeout: TimeInterval) -> [String] {
+        guard !host.isEmpty, timeout > 0 else { return [] }
+        let box = ResolveBox()
+        let lock = NSLock()
+        let sem = DispatchSemaphore(value: 0)
+        for ip in dohResolvers {
+            DoHExchange(provider: self, ip: ip, host: host, timeout: timeout) { ips in
+                guard !ips.isEmpty else { return }
+                lock.lock()
+                let first = box.ips.isEmpty
+                if first { box.ips = ips }
+                lock.unlock()
+                if first { sem.signal() }
+            }
+        }
+        _ = sem.wait(timeout: .now() + timeout)
+        lock.lock()
+        defer { lock.unlock() }
+        return box.ips
+    }
+}
+
+/// One lookup against one resolver: a TLS connection to its address, with
+/// the A and AAAA questions sent as two HTTP/1.1 requests back to back.
+private final class DoHExchange {
+    private let queue = DispatchQueue(label: "com.next1971.masque.doh")
+    private let conn: NWTCPConnection
+    private let ip: String
+    private let idA: UInt16
+    private let idAAAA: UInt16
+    private let completion: ([String]) -> Void
+    private var buffer = Data()
+    private var v4: [String] = []
+    private var v6: [String] = []
+    private var answeredA = false
+    private var answeredAAAA = false
+    private var finished = false
+    private var timeoutItem: DispatchWorkItem?
+
+    init(
+        provider: PacketTunnelProvider,
+        ip: String,
+        host: String,
+        timeout: TimeInterval,
+        completion: @escaping ([String]) -> Void
+    ) {
+        self.ip = ip
+        self.completion = completion
+        // Distinct IDs for the two questions; the value does not otherwise matter.
+        var seed = UInt16(truncatingIfNeeded: Int(Date().timeIntervalSince1970 * 1000))
+        idA = seed
+        seed &+= 0x3333
+        idAAAA = seed
+        var request = Data()
+        request.append(DoHWire.httpRequest(to: ip, body: DoHWire.query(host, type: 1, id: idA)))
+        request.append(DoHWire.httpRequest(to: ip, body: DoHWire.query(host, type: 28, id: idAAAA)))
+        conn = provider.createTCPConnection(
+            to: NWHostEndpoint(hostname: ip, port: "443"),
+            enableTLS: true,
+            tlsParameters: nil,
+            delegate: nil
+        )
+        conn.observe(\.state, options: [.new]) { [weak self] c, _ in
+            self?.queue.async {
+                guard let self, !self.finished else { return }
+                switch c.state {
+                case .connected:
+                    self.send(request)
+                case .disconnected, .cancelled:
+                    self.finish()
+                default:
+                    break
+                }
+            }
+        }
+        let item = DispatchWorkItem { [weak self] in self?.finish() }
+        timeoutItem = item
+        queue.asyncAfter(deadline: .now() + timeout, execute: item)
+    }
+
+    private func send(_ request: Data) {
+        conn.write(request) { [weak self] err in
+            self?.queue.async {
+                guard let self, !self.finished else { return }
+                if let err {
+                    self.finish()
+                    return
+                }
+                self.readMore()
+            }
+        }
+    }
+
+    private func readMore() {
+        conn.read(minimumLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete in
+            self?.queue.async {
+                guard let self, !self.finished else { return }
+                if let data { self.buffer.append(data) }
+                self.takeAnswers()
+                if isComplete || (self.answeredA && self.answeredAAAA) {
+                    self.finish()
+                    return
+                }
+                self.readMore()
+            }
+        }
+    }
+
+    private func takeAnswers() {
+        while !buffer.isEmpty {
+            guard let body = DoHWire.takeResponseBody(&buffer) else { return }
+            if let addrs = DoHWire.addresses(in: body, id: idA) {
+                v4 += addrs
+                answeredA = true
+            } else if let addrs = DoHWire.addresses(in: body, id: idAAAA) {
+                v6 += addrs
+                answeredAAAA = true
+            }
+        }
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        timeoutItem?.cancel()
+        conn.cancel()
+        completion(v6 + v4)
+    }
+}
+
+/// The bytes of a DNS message and of the HTTP/1.1 exchange that carries it.
+private enum DoHWire {
+    /// A recursion-wanted question for host's records of type (1 = A, 28 = AAAA).
+    static func query(_ host: String, type: UInt16, id: UInt16) -> [UInt8] {
+        var m: [UInt8] = [
+            UInt8(id >> 8), UInt8(id & 0xff),
+            0x01, 0x00, // flags: recursion desired
+            0x00, 0x01, // one question
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        ]
+        for label in host.split(separator: ".", omittingEmptySubsequences: true) {
+            let bytes = Array(label.utf8)
+            m.append(UInt8(bytes.count))
+            m += bytes
+        }
+        m.append(0)
+        m += [UInt8(type >> 8), UInt8(type & 0xff), 0x00, 0x01]
+        return m
+    }
+
+    static func httpRequest(to ip: String, body: [UInt8]) -> Data {
+        let head = "POST /dns-query HTTP/1.1\r\n"
+            + "Host: \(ip)\r\n"
+            + "Content-Type: application/dns-message\r\n"
+            + "Accept: application/dns-message\r\n"
+            + "Content-Length: \(body.count)\r\n"
+            + "\r\n"
+        var data = Data(head.utf8)
+        data.append(contentsOf: body)
+        return data
+    }
+
+    /// The addresses in the answer to the question with this id. Nil when
+    /// the message is not such an answer; empty for a valid "none" answer.
+    static func addresses(in message: [UInt8], id: UInt16) -> [String]? {
+        func u16(_ i: Int) -> Int { Int(message[i]) << 8 | Int(message[i + 1]) }
+        guard message.count >= 12, u16(0) == Int(id), message[2] & 0x80 != 0, message[3] & 0x0f == 0 else {
+            return nil
+        }
+        var p = 12
+        func skipName() -> Bool {
+            while true {
+                guard p < message.count else { return false }
+                let n = message[p]
+                p += 1
+                if n == 0 { return true }
+                if n & 0xc0 == 0xc0 {
+                    p += 1
+                    return p <= message.count
+                }
+                p += Int(n)
+            }
+        }
+        for _ in 0..<u16(4) {
+            guard skipName() else { return nil }
+            p += 4
+        }
+        var out: [String] = []
+        for _ in 0..<u16(6) {
+            guard skipName(), p + 10 <= message.count else { return nil }
+            let type = u16(p)
+            p += 8
+            let length = u16(p)
+            p += 2
+            guard p + length <= message.count else { return nil }
+            let record = Array(message[p..<(p + length)])
+            p += length
+            if type == 1, length == 4 {
+                out.append(record.map(String.init).joined(separator: "."))
+            }
+            if type == 28, length == 16 {
+                out.append(ipv6Text(record))
+            }
+        }
+        return out
+    }
+
+    static func ipv6Text(_ bytes: [UInt8]) -> String {
+        var addr = in6_addr()
+        bytes.withUnsafeBytes { src in
+            withUnsafeMutableBytes(of: &addr) { dst in
+                _ = memcpy(dst.baseAddress, src.baseAddress, 16)
+            }
+        }
+        var buf = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+        guard inet_ntop(AF_INET6, &addr, &buf, socklen_t(buf.count)) != nil else { return "" }
+        return String(cString: buf)
+    }
+
+    /// Takes the first HTTP/1.1 response out of data and returns its body:
+    /// nil while the response is incomplete, empty when it is not a 200.
+    static func takeResponseBody(_ data: inout Data) -> [UInt8]? {
+        let blank = Data("\r\n\r\n".utf8)
+        guard let headEnd = data.range(of: blank) else { return nil }
+        let head = String(decoding: data[data.startIndex..<headEnd.lowerBound], as: UTF8.self)
+        let lines = head.split(separator: "\r\n", omittingEmptySubsequences: false)
+        guard let status = lines.first, status.contains(" 200 ") else {
+            data.removeAll()
+            return []
+        }
+        var length: Int?
+        var chunked = false
+        for line in lines.dropFirst() {
+            let pair = line.split(separator: ":", maxSplits: 1)
+            guard pair.count == 2 else { continue }
+            let name = pair[0].lowercased()
+            if name == "content-length" {
+                length = Int(pair[1].trimmingCharacters(in: .whitespaces))
+            }
+            if name == "transfer-encoding", pair[1].lowercased().contains("chunked") {
+                chunked = true
+            }
+        }
+        var p = headEnd.upperBound
+        if chunked {
+            var body: [UInt8] = []
+            let eol = Data("\r\n".utf8)
+            while true {
+                guard let lineEnd = data.range(of: eol, in: p..<data.endIndex) else { return nil }
+                let sizeText = String(decoding: data[p..<lineEnd.lowerBound], as: UTF8.self)
+                guard let size = Int(sizeText.split(separator: ";").first ?? "", radix: 16), size >= 0 else {
+                    data.removeAll()
+                    return []
+                }
+                p = lineEnd.upperBound
+                if size == 0 {
+                    data = Data(data[p...])
+                    return body
+                }
+                guard p + size + 2 <= data.endIndex else { return nil }
+                body += Array(data[p..<(p + size)])
+                p += size + 2
+            }
+        }
+        guard let length else {
+            data.removeAll()
+            return []
+        }
+        guard p + length <= data.endIndex else { return nil }
+        let body = Array(data[p..<(p + length)])
+        data = Data(data[(p + length)...])
+        return body
+    }
+}
 private final class ResolveBox {
     var ips: [String] = []
 }
