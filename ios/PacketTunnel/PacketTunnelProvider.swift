@@ -1706,7 +1706,7 @@ extension PacketTunnelProvider {
         let lock = NSLock()
         let sem = DispatchSemaphore(value: 0)
         for ip in dohResolvers {
-            DoHExchange(provider: self, ip: ip, host: host, timeout: timeout) { ips in
+            _ = DoHExchange(provider: self, ip: ip, host: host, timeout: timeout) { ips in
                 guard !ips.isEmpty else { return }
                 lock.lock()
                 let first = box.ips.isEmpty
@@ -1762,7 +1762,7 @@ private final class DoHExchange {
             tlsParameters: nil,
             delegate: nil
         )
-        conn.observe(\.state, options: [.new]) { [weak self] c, _ in
+        _ = conn.observe(\.state, options: [.new]) { [weak self] c, _ in
             self?.queue.async {
                 guard let self, !self.finished else { return }
                 switch c.state {
@@ -1784,7 +1784,7 @@ private final class DoHExchange {
         conn.write(request) { [weak self] err in
             self?.queue.async {
                 guard let self, !self.finished else { return }
-                if let err {
+                if err != nil {
                     self.finish()
                     return
                 }
@@ -1793,13 +1793,15 @@ private final class DoHExchange {
         }
     }
 
+    /// Reads until both answers are in or the connection ends (any error,
+    /// the server's close included, ends it).
     private func readMore() {
-        conn.read(minimumLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete in
+        conn.readMinimumLength(1, maximumLength: 65536) { [weak self] data, err in
             self?.queue.async {
                 guard let self, !self.finished else { return }
                 if let data { self.buffer.append(data) }
                 self.takeAnswers()
-                if isComplete || (self.answeredA && self.answeredAAAA) {
+                if err != nil || (self.answeredA && self.answeredAAAA) {
                     self.finish()
                     return
                 }
