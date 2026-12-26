@@ -121,3 +121,51 @@ func TestProfileHopPorts(t *testing.T) {
 		}
 	}
 }
+
+// closedUDPPort returns a local UDP port nothing listens on.
+func closedUDPPort(t *testing.T) int {
+	t.Helper()
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := c.LocalAddr().(*net.UDPAddr).Port
+	c.Close()
+	return port
+}
+
+// The server answers only on a port of the range: the connection goes there.
+func TestConnectThroughHopRange(t *testing.T) {
+	k := newTestPKI(t)
+	pc := startQUICServer(t, k.serverTLS(nil), 0)
+	server := pc.LocalAddr().(*net.UDPAddr).Port
+	p := k.profile(fmt.Sprintf("127.0.0.1:%d", closedUDPPort(t)))
+	p.Transport = "udp"
+	p.HopPorts = fmt.Sprintf("%d-%d", server, server)
+	if err := p.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	sess, _ := connectOK(t, p)
+	if sess.qconn == nil || !strings.HasSuffix(sess.qconn.RemoteAddr().String(), fmt.Sprintf(":%d", server)) {
+		t.Fatalf("not connected through the range: %v", sess.TransportName())
+	}
+}
+
+// Nothing answers on the range: the profile port takes over after
+// hopFallbackDelay. (A dial on a closed UDP port does not fail by itself:
+// the handshake waits for its timeout, as it does on a blocked port.)
+func TestConnectFallsBackFromHopRange(t *testing.T) {
+	k := newTestPKI(t)
+	pc := startQUICServer(t, k.serverTLS(nil), 0)
+	p := k.profile(pc.LocalAddr().String())
+	p.Transport = "udp"
+	closed := closedUDPPort(t)
+	p.HopPorts = fmt.Sprintf("%d-%d", closed, closed)
+	if err := p.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	sess, elapsed := connectOK(t, p)
+	if sess.qconn == nil || elapsed < hopFallbackDelay/2 || elapsed > 2*hopFallbackDelay {
+		t.Fatalf("transport %s after %v", sess.TransportName(), elapsed)
+	}
+}

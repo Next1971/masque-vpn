@@ -120,17 +120,16 @@ func raceQUIC(ctx context.Context, p *Profile, addrs []*net.UDPAddr, tlsConf *tl
 	for _, addr := range addrs[:first] {
 		dial(addr, true)
 	}
-	var release func()
+	release := func() {}
 	if first > 0 {
 		join := make(chan struct{})
 		var once sync.Once
 		release = func() { once.Do(func() { close(join) }) }
+		// They are dialed after join whatever became of the first wave: the
+		// loop below waits for an outcome from every address, and a dial on
+		// a cancelled context reports one at once.
 		go func() {
-			select {
-			case <-join:
-			case <-ctx.Done():
-				return
-			}
+			<-join
 			for _, addr := range addrs[first:] {
 				dial(addr, false)
 			}
@@ -163,11 +162,12 @@ func raceQUIC(ctx context.Context, p *Profile, addrs []*net.UDPAddr, tlsConf *tl
 		if winner == nil {
 			winner = o.leg
 			cancel()
+			release()
 			if o.hop {
-			log.Printf("port hopping: using %s", o.addr)
-		} else {
-			log.Printf("dual-port: using %s", o.addr)
-		}
+				log.Printf("port hopping: using %s", o.addr)
+			} else {
+				log.Printf("dual-port: using %s", o.addr)
+			}
 			continue
 		}
 		o.leg.close()
