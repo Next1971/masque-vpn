@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"io"
 	"net/http"
 	"testing"
@@ -16,8 +17,16 @@ import (
 // A local HTTP/2 server on plain TLS, to exercise h2Conn without uTLS.
 func h2TestServer(t *testing.T, h http.HandlerFunc) (addr string, stop func()) {
 	t.Helper()
+	_, addr, stop = h2TestServerFor(t, "127.0.0.1", h)
+	return addr, stop
+}
+
+// h2TestServerFor is h2TestServer with a certificate for name; it also
+// returns the CA that signed it.
+func h2TestServerFor(t *testing.T, name string, h http.HandlerFunc) (ca *x509.Certificate, addr string, stop func()) {
+	t.Helper()
 	ca, caKey := mintCA(t)
-	cert := mintLeaf(t, ca, caKey, "127.0.0.1", true)
+	cert := mintLeaf(t, ca, caKey, name, true)
 	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"h2"}})
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +47,7 @@ func h2TestServer(t *testing.T, h http.HandlerFunc) (addr string, stop func()) {
 			}()
 		}
 	}()
-	return ln.Addr().String(), func() { ln.Close(); <-done }
+	return ca, ln.Addr().String(), func() { ln.Close(); <-done }
 }
 
 func TestH2ConnConnectStream(t *testing.T) {

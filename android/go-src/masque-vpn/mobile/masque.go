@@ -33,6 +33,9 @@ type Config struct {
 	AltPort int
 	// BindInterface is the OS interface name for the QUIC UDP socket (iOS).
 	BindInterface string
+	// Lookup is how the server's name is resolved: "doh" (also empty) or
+	// "system".
+	Lookup string
 	// Transport is "auto" (empty), "udp", or "tcp". It is an app setting, not a
 	// profile field: the same certificate and server address are used.
 	Transport string
@@ -230,6 +233,7 @@ func profileFromConfig(cfg *Config) *clientcore.Profile {
 		Server:        cfg.Server,
 		ServerName:    cfg.ServerName,
 		AltPort:       cfg.AltPort,
+		Lookup:        cfg.Lookup,
 		CA:            cfg.CAPath,
 		Cert:          cfg.CertPath,
 		Key:           cfg.KeyPath,

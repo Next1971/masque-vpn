@@ -179,6 +179,7 @@ class MasqueVpnService : VpnService() {
             mtu = ProfileStore.mtu(this@MasqueVpnService).toLong()
             transport = ProfileStore.transport(this@MasqueVpnService)
             altPort = prof.altPort.toLong()
+            lookup = prof.lookup
         }
 
         val cb = object : Callback {

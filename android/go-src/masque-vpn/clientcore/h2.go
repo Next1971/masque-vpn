@@ -85,6 +85,10 @@ type h2Conn struct {
 	wmu sync.Mutex
 	bw  *bufio.Writer
 
+	// omu keeps a stream's HEADERS in the order of its number: the server
+	// rejects a lower number after a higher one.
+	omu sync.Mutex
+
 	mu             sync.Mutex
 	connOut        h2Flow
 	streams        map[uint32]*h2Stream
@@ -219,6 +223,8 @@ func (c *h2Conn) send(typ, flags byte, streamID uint32, payload []byte) error {
 
 // request sends the headers of a new stream and leaves it open for DATA.
 func (c *h2Conn) request(fields []hpack.HeaderField) (*h2Stream, error) {
+	c.omu.Lock()
+	defer c.omu.Unlock()
 	c.mu.Lock()
 	closed, err := c.closed, c.closeErr
 	c.mu.Unlock()
@@ -289,6 +295,18 @@ func (s *h2Stream) Read(p []byte) (int, error) {
 			s.mu.Unlock()
 			return n, nil
 		}
+		s.mu.Unlock()
+		// What arrived before the end is returned first: DATA frames may
+		// already be queued when the stream's end is seen.
+		select {
+		case b := <-s.in:
+			s.mu.Lock()
+			s.buf = b
+			s.mu.Unlock()
+			continue
+		default:
+		}
+		s.mu.Lock()
 		err := s.err
 		s.mu.Unlock()
 		if err != nil {

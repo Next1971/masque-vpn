@@ -13,14 +13,19 @@ const dnsLookupTimeout = 8 * time.Second
 
 // resolveDialAddrs turns [server].server plus optional alt_port into concrete
 // UDP endpoints. A hostname yields every A and AAAA; IPv6 is listed first so
-// a single-address path prefers QUIC over IPv6 when DNS has AAAA.
+// a single-address path prefers QUIC over IPv6 when DNS has AAAA. The name is
+// looked up as the profile's [server].lookup says.
 func resolveDialAddrs(server string, altPort int) ([]*net.UDPAddr, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), dnsLookupTimeout)
-	defer cancel()
-	return resolveDialAddrsCtx(ctx, server, altPort)
+	return resolveDialAddrsLookup(server, altPort, "")
 }
 
-func resolveDialAddrsCtx(ctx context.Context, server string, altPort int) ([]*net.UDPAddr, error) {
+func resolveDialAddrsLookup(server string, altPort int, lookup string) ([]*net.UDPAddr, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), dnsLookupTimeout)
+	defer cancel()
+	return resolveDialAddrsCtx(ctx, server, altPort, lookup)
+}
+
+func resolveDialAddrsCtx(ctx context.Context, server string, altPort int, lookup string) ([]*net.UDPAddr, error) {
 	host, portStr, err := net.SplitHostPort(server)
 	if err != nil {
 		return nil, fmt.Errorf("server %q: %w", server, err)
@@ -39,13 +44,11 @@ func resolveDialAddrsCtx(ctx context.Context, server string, altPort int) ([]*ne
 			ctx, cancel = context.WithTimeout(ctx, dnsLookupTimeout)
 			defer cancel()
 		}
-		addrs, lerr := net.DefaultResolver.LookupIPAddr(ctx, host)
+		got, lerr := resolveLookup(ctx, host, lookup)
 		if lerr != nil {
 			return nil, fmt.Errorf("lookup %q: %w", host, lerr)
 		}
-		for _, a := range addrs {
-			ips = append(ips, a.IP)
-		}
+		ips = got
 	}
 	if len(ips) == 0 {
 		return nil, fmt.Errorf("no addresses for %q", host)
