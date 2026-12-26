@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"masque-client/internal/clientcore"
+	"github.com/Next1971/masque-vpn/clientcore"
 )
 
 // runCmd runs a command and returns an error with output on failure.

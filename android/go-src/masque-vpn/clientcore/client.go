@@ -213,6 +213,17 @@ func (s *Session) AttachTUN(dev tun.Device) {
 
 // RTT is the smoothed path RTT to the MASQUE server. QUIC uses its
 // connection stats. TCP uses HTTP/2 PING samples. Zero if unknown.
+// TransportName is "tcp" or "udp": the path this session actually opened.
+func (s *Session) TransportName() string {
+	if s == nil {
+		return ""
+	}
+	if s.tcpConn != nil {
+		return "tcp"
+	}
+	return "udp"
+}
+
 func (s *Session) RTT() time.Duration {
 	if s == nil {
 		return 0

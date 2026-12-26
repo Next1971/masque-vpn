@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Next1971/masque-vpn/internal/clientcore"
+	"github.com/Next1971/masque-vpn/clientcore"
 	"golang.zx2c4.com/wireguard/tun"
 )
 

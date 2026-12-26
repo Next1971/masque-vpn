@@ -196,7 +196,7 @@ jobs:
 
       - name: Go tests (mobile bridge)
         working-directory: android/go-src/masque-vpn
-        run: go test ./mobile ./internal/clientcore
+        run: go test ./mobile ./clientcore
 
       - name: Build Mobile.xcframework
         run: bash ios/scripts/build-xcframework.sh
