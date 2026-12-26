@@ -375,24 +375,32 @@ func (c *tcpIP) Close() error {
 }
 
 const (
-	tcpRTTInterval = 2 * time.Second
+	// The first sample is taken at once; the next ones come at intervals
+	// drawn from tcpMinPingInterval..tcpMaxPingInterval. A PING every second
+	// was a cadence no browser has.
 	// Dead TCP stays open at the socket until something writes. A run of
 	// failed PINGs is the signal to drop the session so Pump dials again.
-	tcpPingFailLimit = 8
+	tcpPingFailLimit = 3
 )
 
 // loopRTT samples HTTP/2 PING so the UI can show a ping while QUIC stats
-// are absent. It stops when the session closes.
+// are absent, and keeps the connection from idling out. It stops when the
+// session closes.
 func (c *tcpIP) loopRTT() {
 	c.sampleRTT()
-	tick := time.NewTicker(tcpRTTInterval)
-	defer tick.Stop()
 	for {
+		sleep := time.NewTimer(jitteredPingInterval())
+		select {
+		case <-c.done:
+			sleep.Stop()
+			return
+		case <-sleep.C:
+		}
+		c.sampleRTT()
 		select {
 		case <-c.done:
 			return
-		case <-tick.C:
-			c.sampleRTT()
+		default:
 		}
 	}
 }
