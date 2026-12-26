@@ -19,6 +19,7 @@ import java.util.Locale
  *   name     = "YOUR_SERVER_HOST"
  *   alt_port = 2053   # optional second UDP port; omit for a single port
  *   lookup   = "doh"  # optional: "doh" (default) or "system" name resolution
+ *   hop_ports = "20000-29999"   # optional: a port range the server redirects to its port
  *
  *   [tun]
  *   dns = "1.1.1.1"
@@ -60,6 +61,8 @@ data class Profile(
     val echPath: String = "",
     /** Name resolution: "doh" (also empty) or "system". */
     val lookup: String = "",
+    /** Port range "FIRST-LAST" the server redirects to its port; empty = none. */
+    val hopPorts: String = "",
 )
 
 /** One stored profile, for pickers. */
@@ -309,6 +312,10 @@ object ProfileStore {
             val name = extractValue(content, "name") ?: server.substringBefore(":")
             val dns = extractValue(content, "dns") ?: "1.1.1.1"
             val altPort = extractPort(content, "alt_port")
+            val hopPorts = extractValue(content, "hop_ports")?.trim() ?: ""
+            if (hopPorts.isNotEmpty() && !Regex("""^\d{1,5}-\d{1,5}$""").matches(hopPorts)) {
+                return Result.failure(IllegalArgumentException("hop_ports must be FIRST-LAST"))
+            }
             val lookup = extractValue(content, "lookup")?.trim()?.lowercase(Locale.ROOT) ?: ""
             if (lookup.isNotEmpty() && lookup != "doh" && lookup != "system") {
                 return Result.failure(IllegalArgumentException("lookup must be doh or system"))
@@ -326,7 +333,7 @@ object ProfileStore {
             // A re-import without ECH replaces the profile's earlier config.
             val echFile = File(dir, "ech.txt")
             if (ech.isNullOrBlank()) echFile.delete() else echFile.writeText(ech.trim() + "\n")
-            File(dir, "server.txt").writeText("$server\n$name\n$dns\n$altPort\n$lookup\n")
+            File(dir, "server.txt").writeText("$server\n$name\n$dns\n$altPort\n$lookup\n$hopPorts\n")
             prefs(ctx).edit().putString(KEY_ACTIVE, dir.name).apply()
 
             Log.i(TAG, "profile imported: server=$server name=$name dns=$dns alt_port=$altPort ech=${!ech.isNullOrBlank()} lookup=${lookup.ifEmpty { "doh" }}")
@@ -356,6 +363,7 @@ object ProfileStore {
             keyPath = File(dir, "client.key").absolutePath,
             echPath = File(dir, "ech.txt").takeIf { it.exists() }?.absolutePath ?: "",
             lookup = if (lines.size >= 5) lines[4].trim() else "",
+            hopPorts = if (lines.size >= 6) lines[5].trim() else "",
         )
     }
 

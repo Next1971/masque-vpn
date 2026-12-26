@@ -1,7 +1,9 @@
 package clientcore
 
 import (
+	"fmt"
 	"net"
+	"strings"
 	"testing"
 )
 
@@ -64,5 +66,58 @@ func TestValidateAltPort(t *testing.T) {
 	}
 	if err := validateAltPort("h:4433", 70000); err == nil {
 		t.Fatal("range")
+	}
+}
+
+func TestHopPortsComeFirst(t *testing.T) {
+	k := newTestPKI(t)
+	p := k.profile("203.0.113.10:443")
+	p.AltPort = 2053
+	p.HopPorts = "20000-29999"
+	if err := p.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	addrs, err := resolveDialAddrsLookup(p.Server, p.AltPort, p.HopPorts, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, a := range addrs {
+		got = append(got, a.String())
+	}
+	hop := addrs[0].Port
+	if hop < 20000 || hop > 29999 {
+		t.Fatalf("the first address is not from the range: %v", got)
+	}
+	if want := hop; strings.Join(got, " ") != fmt.Sprintf("203.0.113.10:%d 203.0.113.10:443 203.0.113.10:2053", want) {
+		t.Fatalf("got %v", got)
+	}
+	if n := hopWave(p, addrs); n != 1 {
+		t.Fatalf("hopWave = %d, want 1", n)
+	}
+	// Without a range the list is as before, and nothing counts as the wave.
+	plain, _ := resolveDialAddrsLookup(p.Server, p.AltPort, "", "")
+	if n := hopWave(p, plain); n != 0 {
+		t.Fatalf("hopWave on the plain list = %d", n)
+	}
+	again, _ := resolveDialAddrsLookup(p.Server, p.AltPort, p.HopPorts, "")
+	if len(again) != 3 || again[1].String() != "203.0.113.10:443" {
+		t.Fatalf("second draw: %v", again)
+	}
+}
+
+func TestProfileHopPorts(t *testing.T) {
+	p := newTestPKI(t).profile("example.com:443")
+	for _, bad := range []string{"20000", "29999-20000", "0-5", "1-65536", "400-500", "20000-29999-1"} {
+		p.HopPorts = bad
+		if err := p.Validate(); err == nil || !strings.Contains(err.Error(), "[server].hop_ports") {
+			t.Errorf("%q: Validate returned %v", bad, err)
+		}
+	}
+	for _, ok := range []string{"", "20000-29999", "20000-20000"} {
+		p.HopPorts = ok
+		if err := p.Validate(); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
 	}
 }

@@ -31,6 +31,9 @@ type Config struct {
 	MTU     int
 	// AltPort is an optional second UDP port on the same host (0 = single port).
 	AltPort int
+	// HopPorts is an optional port range "FIRST-LAST" on the same host that
+	// the server redirects to its port ("" = none).
+	HopPorts string
 	// BindInterface is the OS interface name for the QUIC UDP socket (iOS).
 	BindInterface string
 	// Lookup is how the server's name is resolved: "doh" (also empty) or
@@ -233,6 +236,7 @@ func profileFromConfig(cfg *Config) *clientcore.Profile {
 		Server:        cfg.Server,
 		ServerName:    cfg.ServerName,
 		AltPort:       cfg.AltPort,
+		HopPorts:      cfg.HopPorts,
 		Lookup:        cfg.Lookup,
 		CA:            cfg.CAPath,
 		Cert:          cfg.CertPath,

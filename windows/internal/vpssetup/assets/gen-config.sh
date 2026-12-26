@@ -47,6 +47,10 @@
 #   --port PORT         UDP port the server listens on (default: 4433).
 #   --alt-port PORT     Optional second UDP port written into client profiles
 #                       as [server].alt_port (same host). Clients race both.
+#   --hop-ports RANGE   Optional port range, FIRST-LAST, written into client
+#                       profiles as [server].hop_ports. The server redirects it
+#                       to its port (install.sh: MASQUE_HOP_PORTS); clients pick
+#                       another port of it for every connection.
 #   --ip IP             Extra IP to add to the server certificate SAN
 #                       (use when --host is a domain but clients may also dial by IP).
 #   --dial HOST         Address written into client profiles (default: --host).
@@ -112,6 +116,7 @@ set -euo pipefail
 HOST=""
 PORT="4433"
 ALT_PORT=""
+HOP_PORTS=""
 EXTRA_IP=""
 DIAL_HOST=""
 CLIENTS="1"
@@ -146,6 +151,7 @@ while [ $# -gt 0 ]; do
     --host)     HOST="$2"; shift 2 ;;
     --port)     PORT="$2"; shift 2 ;;
     --alt-port) ALT_PORT="$2"; shift 2 ;;
+    --hop-ports) HOP_PORTS="$2"; shift 2 ;;
     --ip)       EXTRA_IP="$2"; shift 2 ;;
     --dial)     DIAL_HOST="$2"; shift 2 ;;
     --clients)  CLIENTS="$2"; shift 2 ;;
@@ -499,6 +505,10 @@ make_client() {
   if [ -n "${ALT_PORT:-}" ] && [ "$ALT_PORT" != "$PORT" ]; then
     alt_toml="alt_port    = $ALT_PORT"$'\n'
   fi
+  local hop_toml=""
+  if [ -n "${HOP_PORTS:-}" ]; then
+    hop_toml="hop_ports   = \"$HOP_PORTS\""$'\n'
+  fi
   local ech_toml=""
   if [ -n "$ECH_B64" ]; then
     ech_toml="ech         = \"$ECH_B64\"   # Encrypted Client Hello; remove the line to turn it off"$'\n'
@@ -509,7 +519,7 @@ make_client() {
 [server]
 server      = "$(client_addr)"
 server_name = "$HOST"
-$alt_toml
+$alt_toml$hop_toml
 [tls]
 ca   = "certs\\\\ca.crt"
 cert = "certs\\\\client.crt"
@@ -544,6 +554,9 @@ TOML
     echo "name    = \"$HOST\""
     if [ -n "${ALT_PORT:-}" ] && [ "$ALT_PORT" != "$PORT" ]; then
       echo "alt_port = $ALT_PORT"
+    fi
+    if [ -n "${HOP_PORTS:-}" ]; then
+      echo "hop_ports = \"$HOP_PORTS\""
     fi
     echo ""
     echo "[tun]"

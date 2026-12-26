@@ -179,6 +179,7 @@ class MasqueVpnService : VpnService() {
             mtu = ProfileStore.mtu(this@MasqueVpnService).toLong()
             transport = ProfileStore.transport(this@MasqueVpnService)
             altPort = prof.altPort.toLong()
+            hopPorts = prof.hopPorts
             lookup = prof.lookup
         }
 

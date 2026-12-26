@@ -181,7 +181,7 @@ func ConnectWithPacketConn(ctx context.Context, p *Profile, dev tun.Device, pc n
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
-	addrs, err := resolveDialAddrsCtx(ctx, p.Server, p.AltPort, p.Lookup)
+	addrs, err := resolveDialAddrsCtx(ctx, p.Server, p.AltPort, p.HopPorts, p.Lookup)
 	if err != nil {
 		return nil, fmt.Errorf("resolve server %q: %w", p.Server, err)
 	}

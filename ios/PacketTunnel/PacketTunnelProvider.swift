@@ -499,8 +499,20 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     /// Each address, profile port then alt_port. IPv6 addresses come first.
-    private func udpTargets(ips: [String], port: String, portNum: Int, altPort: Int) -> [UDPTarget] {
-        var ports: [(String, Int)] = [(port, portNum)]
+    /// With a hop range (profile.hop_ports, which the server redirects to its
+    /// port) one drawn port of it comes first: another one for every attempt.
+    private func udpTargets(
+        ips: [String],
+        port: String,
+        portNum: Int,
+        altPort: Int,
+        hopPorts: String = ""
+    ) -> [UDPTarget] {
+        var ports: [(String, Int)] = []
+        if let hop = Self.drawHopPort(hopPorts), hop != portNum, hop != altPort {
+            ports.append((String(hop), hop))
+        }
+        ports.append((port, portNum))
         if altPort >= 1, altPort <= 65535, altPort != portNum {
             ports.append((String(altPort), altPort))
         }
@@ -538,7 +550,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             )
             return
         }
-        let targets = udpTargets(ips: ordered, port: port, portNum: portNum, altPort: profile.altPort)
+        let targets = udpTargets(
+            ips: ordered, port: port, portNum: portNum, altPort: profile.altPort, hopPorts: profile.hopPorts
+        )
         tryUDP(
             profile: profile,
             targets: targets,
@@ -635,7 +649,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         onFailure: @escaping (String) -> Void
     ) {
         let portNum = Int(port) ?? 443
-        let targets = udpTargets(ips: ips, port: port, portNum: portNum, altPort: profile.altPort)
+        let targets = udpTargets(
+            ips: ips, port: port, portNum: portNum, altPort: profile.altPort, hopPorts: profile.hopPorts
+        )
         tryTCPTarget(
             profile: profile,
             targets: targets,
@@ -1583,6 +1599,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// A and AAAA. IPv6 is listed first, matching the shared client core.
     /// A literal address is returned as itself. timeout caps a stuck resolver
     /// after the network path has just closed.
+    /// A port drawn from "FIRST-LAST"; nil when the text is not such a range.
+    private static func drawHopPort(_ range: String) -> Int? {
+        let parts = range.split(separator: "-", omittingEmptySubsequences: true)
+        guard parts.count == 2, let first = Int(parts[0]), let last = Int(parts[1]),
+              first >= 1, last <= 65535, first <= last else { return nil }
+        return first + Int.random(in: 0...(last - first))
+    }
+
     private static func resolveServers(_ host: String, timeout: TimeInterval) -> [String] {
         if host.isEmpty { return [] }
         var v6buf = in6_addr()

@@ -47,7 +47,7 @@ type tcpIP struct {
 // connectTCP opens HTTP/2 CONNECT-IP over TCP on the profile ports (server
 // port, then alt_port): the first address whose TLS handshake completes.
 func connectTCP(ctx context.Context, p *Profile, dev tun.Device) (*Session, error) {
-	addrs, err := resolveDialAddrsCtx(ctx, p.Server, p.AltPort, p.Lookup)
+	addrs, err := resolveDialAddrsCtx(ctx, p.Server, p.AltPort, p.HopPorts, p.Lookup)
 	if err != nil {
 		return nil, err
 	}
