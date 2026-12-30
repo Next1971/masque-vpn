@@ -1,0 +1,43 @@
+name: Windows release build (temporary)
+on:
+  push:
+    branches: [tmp/windows-release-2.4.1]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v2.4.1
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.1"
+          cache-dependency-path: windows/go.sum
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-pkg-config
+      - name: Build binaries
+        working-directory: windows
+        run: |
+          $env:PATH = "C:\msys64\mingw64\bin;" + $env:PATH
+          powershell -ExecutionPolicy Bypass -File scripts/build.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - run: dotnet tool install --global wix --version 7.0.0
+      - name: Build MSI
+        working-directory: windows
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts/build-msi.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git rev-parse HEAD
+          Get-FileHash dist\masque.msi, dist\masque-setup.exe | Format-List
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-release
+          if-no-files-found: error
+          path: |
+            windows/dist/masque.msi
+            windows/dist/masque-setup.exe
