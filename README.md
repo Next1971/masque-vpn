@@ -5,24 +5,23 @@
 
 Self-hosted MASQUE CONNECT-IP VPN: your VPS, your certificate authority, one profile per device. HTTP/3 over QUIC (UDP) is the normal transport; HTTP/2 over TCP is available on the same port number. VPN access requires a valid client certificate.
 
-Clients: Android, Android TV, Windows, and iOS 2.3.0 via TestFlight. No IPA is attached to GitHub Releases.
+Clients: Android, Android TV, Windows, and iOS 2.4.0 via TestFlight. No IPA is attached to GitHub Releases.
 
-Experimental software, not a commercial VPN service or an independently security-audited product. No guarantee of bypassing any particular firewall.
+Open source: the server runs on a VPS you control. Security reports go through the [security policy](SECURITY.md).
 
-## Current release: v2.3.0
+## Current release: v2.4.0
 
-[Download v2.3.0](../../releases/tag/v2.3.0) · [Latest release](../../releases/latest) · [Changelog](CHANGELOG.md)
+[Download v2.4.0](../../releases/tag/v2.4.0) · [Latest release](../../releases/latest) · [Changelog](CHANGELOG.md)
 
-**In Latest:** the server and all clients, **v2.3.0**: Linux server binaries, `install.sh`, `gen-config.sh`, Android phone, Android TV, Windows, and the `masque-setup.exe` helper. iOS: **2.3.0 on [TestFlight](https://testflight.apple.com/join/x52N41V1)**. No IPA in this drop.
+**In Latest:** the server and all clients, **v2.4.0**: Linux server binaries, `install.sh`, `gen-config.sh`, Docker sources, Android phone, Android TV, Windows, and the `masque-setup.exe` helper. iOS: **2.4.0 on [TestFlight](https://testflight.apple.com/join/x52N41V1)**. No IPA in this drop.
 
-### What changed in v2.3.0
+### What changed in v2.4.0
 
-- **Encrypted Client Hello (ECH)** on both transports. The config travels inside the profile, not in DNS. The public name, the one name a network sees, is the server's own domain unless another one is set; a client whose config the server rejects reconnects without ECH.
-- **QUIC version 2 first**, and no UDP probe before the handshake. A client no longer sends its signature datagrams from a fresh socket.
-- **A CA name of its own per installation**, and the server no longer names the CA when it asks for a client certificate.
-- **Optional public server certificate and cover site.** The server can use a Let's Encrypt certificate and show a website to every visitor that is not a VPN session.
-- **Windows and iOS reconnect by themselves** after a dropped connection: after 45 and 25 seconds without a packet from the server. Windows used to wait three minutes and needed a manual Disconnect and Connect.
-- `masque-setup.exe` deploys the v2.3.0 server. Multiple profiles on every platform, first shipped in v2.2.0, are in the iOS build for the first time.
+- **The TCP transport looks like a browser.** The TLS handshake carries a ClientHello with the shape of a desktop Chrome, sent in two TCP segments, and the HTTP/2 session sends the request headers a browser sends.
+- **The server's name is resolved over DNS-over-HTTPS.** The network's own resolver does not see the name, and a plain DNS answer cannot be rewritten on the way. The system resolver is the fallback; a profile can ask for it alone with `lookup = "system"`.
+- **Keepalives do not keep a rhythm.** The ping interval and the silence limits are drawn at random for every connection.
+- **Port hopping (optional).** `install.sh` can redirect a whole port range to the server's port (`MASQUE_HOP_PORTS=20000-29999`), and every connection then picks its own port from it; the profile ports follow when the range does not answer.
+- The hardening of v2.3.0 stays: ECH, QUIC version 2 first, no UDP probe, an optional public certificate with a cover site, and self-reconnect after a dropped connection.
 
 ### Server
 
@@ -34,19 +33,19 @@ Android, Android TV, and Windows offer Automatic / UDP only / TCP only, configur
 
 ### Compatibility and upgrades
 
-Existing profiles and certificates remain unchanged. Install the v2.3.0 APK or MSI over the previous client. An existing server takes the v2.3.0 binary in place of v2.0.0 or v2.1.0; do not run `install.sh` on it. The new options stay off until configured. Older clients connect to the v2.3.0 server as before.
+Existing profiles and certificates remain unchanged. Install the v2.4.0 APK or MSI over the previous client. An existing server takes the v2.4.0 binary in place of v2.0.0, v2.1.0, or v2.3.0; do not run `install.sh` on it. The new options stay off until configured: a profile issued earlier works as it did, and the DNS-over-HTTPS lookup is the only change it will notice. Older clients connect to the v2.4.0 server as before.
 
-For earlier release details, use the [changelog](CHANGELOG.md) and the corresponding release notes.
+
 
 ## Choose your installation path
 
 | Path | Status and requirements | Guide |
 |---|---|---|
 | Manual SSH installation | Recommended; Linux VPS you control; review commands before running them | [Server guide](server/README.md) |
-| Docker Compose | Experimental; host networking, NET_ADMIN, /dev/net/tun; sources in masque-docker-2.1.0.zip, image tag masque-vpn-server:2.1.0 | [Docker guide](server/README.md#docker) |
-| Windows VPS Setup Helper | Experimental; masque-setup.exe with the Linux server binary beside it; v2.3.0 installs UDP and TCP | [Setup Helper guide](windows/README.md#install-the-server-from-windows-masque-setupexe) |
+| Docker Compose | Linux host; host networking, NET_ADMIN, /dev/net/tun; sources in masque-docker-2.4.0.zip, image tag masque-vpn-server:2.4.0 | [Docker guide](server/README.md#docker) |
+| Windows VPS Setup Helper | masque-setup.exe with the Linux server binary beside it; deploys UDP and TCP and an optional second port | [Setup Helper guide](windows/README.md#install-the-server-from-windows-masque-setupexe) |
 
-v2.3.0 attaches the server binaries, `install.sh`, `gen-config.sh`, the phone APK, TV APK, Windows MSI, and `masque-setup.exe`. The Docker sources remain on [v2.1.0](../../releases/tag/v2.1.0); the Docker image is not supplied as a tarball.
+v2.4.0 attaches the server binaries, `install.sh`, `gen-config.sh`, the Docker sources, the phone APK, TV APK, Windows MSI, and `masque-setup.exe`.
 
 install.sh is for a new server installation: it verifies SHA256SUMS and refuses to replace an existing CA, configuration, or service. Do not treat it as an in-place upgrade command. Follow the [server guide](server/README.md) for deployment details.
 
@@ -56,10 +55,10 @@ Generate a separate profile.masque bundle for each device; see [issuing client c
 
 | Platform | Start here |
 |---|---|
-| Android | Install the v2.3.0 phone APK, import the profile, grant VPN permission, connect. [Android guide](android/README.md) |
-| Android TV | Install the v2.3.0 TV APK. Clipboard/paste-text import is available. [Android guide](android/README.md) |
-| Windows | Install the v2.3.0 MSI (one UAC prompt). It replaces the previous service automatically. Open MASQUE VPN, import the profile, connect. Daily use does not require administrator privileges; closing the window leaves the tunnel running. The MSI is not Authenticode-signed. [Windows guide](windows/README.md) |
-| iOS | Install iOS 2.3.0 through [TestFlight](https://testflight.apple.com/join/x52N41V1), then import a device-specific profile. [iOS guide](ios/README.md) |
+| Android | Install the v2.4.0 phone APK, import the profile, grant VPN permission, connect. [Android guide](android/README.md) |
+| Android TV | Install the v2.4.0 TV APK. Clipboard/paste-text import is available. [Android guide](android/README.md) |
+| Windows | Install the v2.4.0 MSI (one UAC prompt). It replaces the previous service automatically. Open MASQUE VPN, import the profile, connect. Daily use does not require administrator privileges; closing the window leaves the tunnel running. The MSI is not Authenticode-signed. [Windows guide](windows/README.md) |
+| iOS | Install iOS 2.4.0 through [TestFlight](https://testflight.apple.com/join/x52N41V1), then import a device-specific profile. [iOS guide](ios/README.md) |
 
 ## Security and limitations
 

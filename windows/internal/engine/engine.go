@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"golang.zx2c4.com/wireguard/tun"
-	"masque-client/internal/clientcore"
+	"github.com/Next1971/masque-vpn/clientcore"
 	"masque-client/internal/ipc"
 	"masque-client/internal/store"
 	"masque-client/internal/winnet"
@@ -528,7 +528,7 @@ func (e *Engine) pumpOn(ctx context.Context, prof *clientcore.Profile, dev tun.D
 		}
 	}()
 
-	e.set(ipc.StateConnected, "connected via "+sess.Transport, clientAddr.Addr().String())
+	e.set(ipc.StateConnected, "connected via "+sess.TransportName(), clientAddr.Addr().String())
 
 	pump := clientcore.NewPump(sess, dev)
 	e.mu.Lock()
@@ -554,7 +554,7 @@ func (e *Engine) pumpOn(ctx context.Context, prof *clientcore.Profile, dev tun.D
 		if err != nil {
 			return nil, err
 		}
-		e.set(ipc.StateConnected, "reconnected via "+s.Transport, clientAddr.Addr().String())
+		e.set(ipc.StateConnected, "reconnected via "+s.TransportName(), clientAddr.Addr().String())
 		return s, nil
 	})
 	if ctx.Err() != nil {

@@ -1,8 +1,19 @@
 # MASQUE VPN — Windows client
 
-The published **v2.3.0** Windows client supports HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP, with client-certificate authentication and a Wintun adapter, and adds Encrypted Client Hello and QUIC version 2. The matching server is **v2.3.0**.
+The published **v2.4.0** Windows client supports HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP, with client-certificate authentication and a Wintun adapter, Encrypted Client Hello, QUIC version 2, and a browser-shaped handshake on TCP. The matching server is **v2.4.0**.
 
 A LocalSystem service owns the tunnel; the Fyne GUI imports profiles and sends commands over a named pipe. Installation requires elevation, but normal GUI use does not. Closing the window leaves the tunnel running.
+
+## What changed in v2.4.0
+
+- **The TCP transport looks like a browser.** The TLS handshake carries a ClientHello with the shape of a desktop Chrome, sent in two TCP segments.
+- **The server's name is resolved over DNS-over-HTTPS.** The network's own resolver does not see it; the system resolver is the fallback.
+- **Keepalives do not keep a rhythm.** The ping interval and the silence limits are drawn at random for every connection.
+- **Port range (optional).** A profile with `hop_ports` draws a port of the range for every connection; the server needs the matching redirect.
+- **One core for every platform.** This client now runs the same Go core as Android and iOS.
+- The attached `masque-setup.exe` deploys the **v2.4.0** server.
+- The main window shows **v2.4.0**. The package is still not Authenticode-signed; SmartScreen shows its standard warning for an unknown publisher.
+
 
 ## What changed in v2.3.0
 
@@ -21,9 +32,9 @@ A LocalSystem service owns the tunnel; the Fyne GUI imports profiles and sends c
 
 ## Install from a release
 
-1. Download masque-2.3.0.msi from [v2.3.0](../../releases/tag/v2.3.0).
+1. Download masque-2.4.0.msi from [v2.4.0](../../releases/tag/v2.4.0).
 2. Run it and approve the UAC prompt. That is the update: you do not copy `masque-svc.exe` by hand.
-3. Open MASQUE VPN from the Start menu as a normal user and confirm the version line is v2.3.0.
+3. Open MASQUE VPN from the Start menu as a normal user and confirm the version line is v2.4.0.
 4. Import a device-specific profile.masque if this machine does not already have one. See [issuing client configurations](../docs/CLIENTS.md).
 5. Select Automatic, UDP only, or TCP only. Start with MTU 1340, then connect and verify the VPS exit address.
 
@@ -41,13 +52,13 @@ Pick the active profile in the GUI dropdown. Switching to another profile while 
 
 ### Compatibility
 
-Existing profiles and certificates remain unchanged. The v2.3.0 client connects to the v2.3.0 server and to v2.0.0 and v2.1.0 servers over UDP or TCP; TCP requires a v2.0.0 or later server. Older clients connect to the v2.3.0 server as before.
+Existing profiles and certificates remain unchanged. The v2.4.0 client connects to the v2.4.0 server and to v2.0.0 and later servers over UDP or TCP; TCP requires a v2.0.0 or later server. Older clients connect to the v2.4.0 server as before.
 
 ## Install the server from Windows (masque-setup.exe)
 
-Experimental: the helper connects as root and changes systemd, firewall rules, and credentials. Prefer the [manual server guide](../server/README.md) when you need to review each deployment step. Use a VPS you can recover or rebuild.
+The helper connects as root and changes systemd, firewall rules, and credentials. Use a VPS you can recover or rebuild. Prefer the [manual server guide](../server/README.md) when you want to review each deployment step.
 
-Download masque-setup.exe and the matching vpn-server-linux-amd64 or vpn-server-linux-arm64 from v2.3.0. Put them in the same folder, or select the binary in the UI. The installer does not embed the Linux server and is separate from the VPN-client MSI.
+Download masque-setup.exe and the matching vpn-server-linux-amd64 or vpn-server-linux-arm64 from v2.4.0. Put them in the same folder, or select the binary in the UI. The installer does not embed the Linux server and is separate from the VPN-client MSI.
 
 Supported targets: Ubuntu 22.04/24.04/26.04 or Debian 12, with systemd, apt, and /dev/net/tun.
 
@@ -70,7 +81,7 @@ A helper reachability result does not replace authenticated UDP/TCP tests from t
 | cmd/vpn-gui/ | Fyne GUI |
 | cmd/vpn-setup/ | VPS installer |
 | cmd/vpn-client/ | Console/debug client and service commands |
-| internal/clientcore/ | Tunnel connectivity and forwarding |
+| (shared core) | Tunnel connectivity and forwarding live in `android/go-src/masque-vpn/clientcore` and are used by every client through a `replace` in `go.mod` |
 | internal/engine/, ipc/, store/, winnet/ | Lifecycle, named pipe, profile storage, Wintun/routes/DNS |
 | internal/vpssetup/ | SSH deployment helper |
 | installer/ | WiX MSI packaging |
@@ -147,6 +158,6 @@ Disconnect session closure was fixed in v1.5.6; do not use older release workaro
 - The optional kill switch depends on the service lifecycle. Stopping/killing the service is not guaranteed to preserve blocking; test the required failure cases.
 - In-tunnel DNS is plaintext UDP:53 and is visible at the VPS.
 - One current server/profile per machine. IPv6 reachability and IPv6 inside the tunnel must be verified separately.
-- Experimental software; no independent security audit or guaranteed filtering bypass.
+
 
 See [server guide](../server/README.md), [security policy](../SECURITY.md), and [roadmap](../docs/ROADMAP.md).

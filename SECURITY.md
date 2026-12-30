@@ -2,7 +2,7 @@
 
 ## Project status
 
-MASQUE VPN is experimental software. It has not been independently security-audited. Do not treat it as a guarantee of anonymity, censorship resistance, or protection against every network adversary.
+MASQUE VPN is a self-hosted VPN in active development. Report suspected vulnerabilities through the channel below. What the transport hides from the network, and what it does not, is described in the censorship note linked here.
 
 For a high-level discussion of how the transport stack interacts with known QUIC/HTTP3 censorship mechanisms (including GFW QUIC SNI–based blocking), see [CENSORSHIP.md](docs/CENSORSHIP.md).
 

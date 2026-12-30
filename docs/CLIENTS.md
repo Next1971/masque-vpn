@@ -27,6 +27,7 @@ cd server/scripts
 - `--dial` — address written into client profiles (default: `--host`). Use a
   bracketed IPv6 literal so v1.5.6 clients QUIC over AAAA.
 - `--alt-port` — optional second UDP port in client profiles (`alt_port`, v1.5.4+).
+- `--hop-ports FIRST-LAST` — optional port range in client profiles (`hop_ports`, v2.4.0+); the server must redirect it to its port.
 - `--port` — UDP port the server listens on.
 - `--clients N` — how many client bundles to generate.
 - `--ech-bin PATH` — the server binary; when given, the generator makes the
@@ -51,6 +52,16 @@ sees](CENSORSHIP.md#what-the-network-sees).
 - Apps released before this change import a profile with an `ech` line and
   ignore the key. Console clients built before it reject the line as an
   unknown key: remove it or rebuild the client.
+
+### Port range and name lookup: `hop_ports` and `lookup`
+
+From v2.4.0. Both are optional `[server]` keys; a profile without them behaves as before, except for the lookup (below).
+
+- `hop_ports = "20000-29999"` — a range the server redirects to its port (`install.sh` with `MASQUE_HOP_PORTS`, or `gen-config.sh --hop-ports FIRST-LAST`). The client draws one port of it for every connection; the profile ports are the fallback when the range does not answer.
+- `lookup = "system"` — the server's name is resolved by the system resolver alone. Without the key, the name is resolved over DNS-over-HTTPS through two public resolvers, and the system resolver is asked only when they do not answer.
+
+Older released apps import a profile that carries these keys without reading them.
+
 
 ### How a client connects
 

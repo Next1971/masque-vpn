@@ -1,6 +1,6 @@
 // vpn-client is a Linux wrapper around the shared clientcore client core.
 //
-// The core (internal/clientcore) is platform-independent and does NOT modify TUN/routes.
+// The core (clientcore) is platform-independent and does NOT modify TUN/routes.
 // This wrapper handles the platform-specific Linux work:
 //   - creates TUN (wireguard/tun, CreateTUN by name);
 //   - brings the interface up with the server-assigned address (ip addr/link);
@@ -26,7 +26,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Next1971/masque-vpn/internal/clientcore"
+	"github.com/Next1971/masque-vpn/clientcore"
 	"golang.zx2c4.com/wireguard/tun"
 )
 

@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"log"
+	"math/rand/v2"
 	"net"
 	"net/netip"
 	"os"
@@ -52,8 +53,11 @@ type Session struct {
 	ownUDP     bool
 	qconn      *quic.Conn
 	tcpConn    *net.TCPConn
-	ipconn     packetSession
-	dev        tun.Device
+	// isTCP is set for every TCP session; tcpConn only when the socket is a
+	// plain *net.TCPConn (iOS passes a Network Extension wrapper).
+	isTCP  bool
+	ipconn packetSession
+	dev    tun.Device
 
 	// AssignedPrefixes are addresses assigned to the client by the server (for
 	// TUN and route configuration by the platform wrapper).
@@ -177,7 +181,7 @@ func ConnectWithPacketConn(ctx context.Context, p *Profile, dev tun.Device, pc n
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
-	addrs, err := resolveDialAddrsCtx(ctx, p.Server, p.AltPort)
+	addrs, err := resolveDialAddrsCtx(ctx, p.Server, p.AltPort, p.HopPorts, p.Lookup)
 	if err != nil {
 		return nil, fmt.Errorf("resolve server %q: %w", p.Server, err)
 	}
@@ -213,6 +217,17 @@ func (s *Session) AttachTUN(dev tun.Device) {
 
 // RTT is the smoothed path RTT to the MASQUE server. QUIC uses its
 // connection stats. TCP uses HTTP/2 PING samples. Zero if unknown.
+// TransportName is "tcp" or "udp": the path this session actually opened.
+func (s *Session) TransportName() string {
+	if s == nil {
+		return ""
+	}
+	if s.isTCP || s.tcpConn != nil {
+		return "tcp"
+	}
+	return "udp"
+}
+
 func (s *Session) RTT() time.Duration {
 	if s == nil {
 		return 0
@@ -395,13 +410,29 @@ func (s *Session) closeReason(reason string) {
 }
 
 // Keepalive must be shorter than idle so PINGs reset the timeout while the
-// process is running. Idle is the negotiated minimum of both peers, so the
-// server uses the same values. Android still has to keep the process awake
+// process is running. The library sends a keepalive PING every
+// min(KeepAlivePeriod, idle/2) measured from the last packet received, and
+// sets that interval once per connection, so the cadence cannot be jittered
+// inside a connection. It is varied between connections instead: every dial
+// picks its own idle timeout, and a session that goes silent is also given
+// up sooner than after three minutes. Idle is the negotiated minimum of both
+// peers, so the server follows. Android still has to keep the process awake
 // (partial wake lock); a frozen process never sends these PINGs.
 const (
 	quicKeepAlivePeriod = 15 * time.Second
-	quicMaxIdleTimeout  = 3 * time.Minute
+	quicMinIdleTimeout  = 25 * time.Second
+	quicMaxIdleTimeout  = 50 * time.Second
+	tcpMinPingInterval  = 12 * time.Second
+	tcpMaxPingInterval  = 28 * time.Second
 )
+
+func jitteredIdleTimeout() time.Duration {
+	return quicMinIdleTimeout + time.Duration(rand.Int64N(int64(quicMaxIdleTimeout-quicMinIdleTimeout)))
+}
+
+func jitteredPingInterval() time.Duration {
+	return tcpMinPingInterval + time.Duration(rand.Int64N(int64(tcpMaxPingInterval-tcpMinPingInterval)))
+}
 
 // newQUICConfig is the QUIC configuration of a dial. versions is the
 // preference order: the first opens the connection, the others follow a
@@ -411,7 +442,7 @@ func newQUICConfig(versions []quic.Version) *quic.Config {
 		EnableDatagrams:      true,
 		InitialPacketSize:    1350,
 		KeepAlivePeriod:      quicKeepAlivePeriod,
-		MaxIdleTimeout:       quicMaxIdleTimeout,
+		MaxIdleTimeout:       jitteredIdleTimeout(),
 		HandshakeIdleTimeout: 15 * time.Second,
 		Versions:             versions,
 	}

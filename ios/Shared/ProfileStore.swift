@@ -12,6 +12,10 @@ struct MasqueProfile {
     var mtu: Int
     /// File with the server's ECHConfigList (base64); empty when the profile has none.
     var echPath: String = ""
+    /// Name resolution: "doh" (also empty) or "system".
+    var lookup: String = ""
+    /// Port range "FIRST-LAST" the server redirects to its port; empty = none.
+    var hopPorts: String = ""
 }
 
 /// Several profiles can be stored at once, one directory each under
@@ -66,7 +70,9 @@ enum ProfileStore {
             certPath: dir.appendingPathComponent("client.crt").path,
             keyPath: dir.appendingPathComponent("client.key").path,
             mtu: mtu,
-            echPath: FileManager.default.fileExists(atPath: echFile.path) ? echFile.path : ""
+            echPath: FileManager.default.fileExists(atPath: echFile.path) ? echFile.path : "",
+            lookup: lines.count >= 5 ? lines[4].trimmingCharacters(in: .whitespaces) : "",
+            hopPorts: lines.count >= 6 ? lines[5].trimmingCharacters(in: .whitespaces) : ""
         )
     }
 
@@ -86,6 +92,14 @@ enum ProfileStore {
         let name = extractValue(content, key: "name") ?? String(server.split(separator: ":").first ?? "")
         let dns = extractValue(content, key: "dns") ?? "1.1.1.1"
         let altPort = extractPort(content, key: "alt_port")
+        let hopPorts = extractValue(content, key: "hop_ports")?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !hopPorts.isEmpty, hopPorts.range(of: #"^\d{1,5}-\d{1,5}$"#, options: .regularExpression) == nil {
+            throw ProfileError.missing("server.hop_ports")
+        }
+        // Anything but "system" means the default, over HTTPS.
+        let lookup = extractValue(content, key: "lookup")?
+            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "system" ? "system" : ""
         guard let ca = extractBlock(content, key: "ca") else { throw ProfileError.missing("tls.ca") }
         guard let cert = extractBlock(content, key: "cert") else { throw ProfileError.missing("tls.cert") }
         guard let key = extractBlock(content, key: "key") else { throw ProfileError.missing("tls.key") }
@@ -103,7 +117,7 @@ enum ProfileStore {
         } else if FileManager.default.fileExists(atPath: echFile.path) {
             try FileManager.default.removeItem(at: echFile)
         }
-        try "\(server)\n\(name)\n\(dns)\n\(altPort)\n".write(to: dir.appendingPathComponent("server.txt"), atomically: true, encoding: .utf8)
+        try "\(server)\n\(name)\n\(dns)\n\(altPort)\n\(lookup)\n\(hopPorts)\n".write(to: dir.appendingPathComponent("server.txt"), atomically: true, encoding: .utf8)
         AppGroup.defaults.set(id, forKey: AppGroup.defaultsActiveProfile)
     }
 

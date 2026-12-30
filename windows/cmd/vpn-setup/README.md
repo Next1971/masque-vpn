@@ -1,8 +1,8 @@
-# masque-setup.exe (experimental)
+# masque-setup.exe
 
 Windows helper that SSHes to a VPS as root and can install MASQUE or issue `profile.masque` files.
 
-This is a **test / experimental** helper, not a finished product. It can change the VPS (packages, firewall, systemd). Compromised client CNs can be **revoked** (append to `/opt/masque/blocked_cns` and restart `masque.service`). Use only on a machine you can rebuild.
+It changes the VPS (packages, firewall, systemd, credentials). Compromised client CNs can be **revoked** (append to `/opt/masque/blocked_cns` and restart `masque.service`). Use only on a machine you can rebuild.
 
 **v2.1 wizard (this tree):** one listen port for UDP and TCP, plus an optional second port. The second port is redirected to the listen port for both protocols and written into profiles as `alt_port`. UFW, when installed, allows UDP and TCP on each chosen port. If UDP or TCP is already listening, Confirm asks whether to continue or pick another port. An existing CA, `config.server.toml`, or `masque.service` stops the install; certificates, `/opt/masque/clients`, and `blocked_cns` are not replaced. Public host is still IPv4 or DNS (no IPv6 literal; use `gen-config.sh --dial` for that).
 

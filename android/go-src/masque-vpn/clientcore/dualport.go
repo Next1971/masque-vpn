@@ -8,6 +8,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"sync"
+	"time"
 
 	connectip "github.com/quic-go/connect-ip-go"
 	"github.com/quic-go/quic-go"
@@ -102,28 +104,70 @@ func raceQUIC(ctx context.Context, p *Profile, addrs []*net.UDPAddr, tlsConf *tl
 		leg  *quicLeg
 		err  error
 		addr string
+		hop  bool // an address from the hop range
 	}
 	ch := make(chan outcome, len(addrs))
-	for _, addr := range addrs {
-		addr := addr
+	dial := func(addr *net.UDPAddr, hop bool) {
 		go func() {
 			leg, err := listenAndDialQUIC(ctx, p, addr, tlsConf, versions)
-			ch <- outcome{leg: leg, err: err, addr: addr.String()}
+			ch <- outcome{leg: leg, err: err, addr: addr.String(), hop: hop}
 		}()
+	}
+	// With a hop range (hopWave) its ports are dialed alone first. The
+	// profile ports join once every attempt on the range has failed, or when
+	// none has answered within hopFallbackDelay.
+	first := hopWave(p, addrs)
+	for _, addr := range addrs[:first] {
+		dial(addr, true)
+	}
+	release := func() {}
+	if first > 0 {
+		join := make(chan struct{})
+		var once sync.Once
+		release = func() { once.Do(func() { close(join) }) }
+		// They are dialed after join whatever became of the first wave: the
+		// loop below waits for an outcome from every address, and a dial on
+		// a cancelled context reports one at once.
+		go func() {
+			<-join
+			for _, addr := range addrs[first:] {
+				dial(addr, false)
+			}
+		}()
+		stop := time.AfterFunc(hopFallbackDelay, release)
+		defer func() {
+			stop.Stop()
+			release()
+		}()
+	} else {
+		for _, addr := range addrs {
+			dial(addr, false)
+		}
 	}
 
 	var errs []error
 	var winner *quicLeg
+	firstLeft := first
 	for remaining := len(addrs); remaining > 0; remaining-- {
 		o := <-ch
 		if o.err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", o.addr, o.err))
+			if o.hop {
+				if firstLeft--; firstLeft == 0 {
+					release()
+				}
+			}
 			continue
 		}
 		if winner == nil {
 			winner = o.leg
 			cancel()
-			log.Printf("dual-port: using %s", o.addr)
+			release()
+			if o.hop {
+				log.Printf("port hopping: using %s", o.addr)
+			} else {
+				log.Printf("dual-port: using %s", o.addr)
+			}
 			continue
 		}
 		o.leg.close()

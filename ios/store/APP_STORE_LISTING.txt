@@ -32,7 +32,7 @@ MASQUE — клиент для своего VPN-сервера. Вы подни�
 • Один профиль — одно устройство: не используйте bundle, который уже подключён на другом клиенте
 
 Важно
-Приложение экспериментальное и не проходило сторонний аудит безопасности. Оно не обещает анонимность и не обещает обход конкретного национального фильтра. Исходный код открыт: https://github.com/Next1971/masque-vpn
+Исходный код открыт: https://github.com/Next1971/masque-vpn
 
 Политика конфиденциальности: https://next1971.github.io/masque-vpn/privacy.html
 
@@ -70,7 +70,7 @@ What’s included
 • One profile per device: do not reuse a bundle that is already connected on another client
 
 Notes
-This app is experimental and has not been independently security-audited. It does not promise anonymity or the ability to bypass any particular national firewall. Source code: https://github.com/Next1971/masque-vpn
+Source code: https://github.com/Next1971/masque-vpn
 
 Privacy policy: https://next1971.github.io/masque-vpn/privacy.html
 
