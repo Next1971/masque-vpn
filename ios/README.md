@@ -1,6 +1,6 @@
 # MASQUE VPN — iOS client (TestFlight)
 
-iOS 2.4.0 is available through the [public [TestFlight](https://testflight.apple.com/join/x52N41V1)](https://testflight.apple.com/join/x52N41V1) and replaces the 2.3.0 build there. GitHub **Latest v2.4.0** is the Android and Windows clients, the `masque-setup.exe` helper, the server, and the Docker sources; it does not attach an IPA. iOS 2.4.0 connects over UDP or TCP to the v2.4.0 server and to older servers.
+iOS 2.4.1 is available through the [public TestFlight](https://testflight.apple.com/join/x52N41V1) and replaces the 2.3.0 build there. GitHub **Latest v2.4.1** is the Android and Windows clients, the `masque-setup.exe` helper, the server, and the Docker sources; it does not attach an IPA. iOS 2.4.1 connects over UDP or TCP to the v2.4.1 server and to older servers.
 
 ## What changed in iOS 2.4.0
 
@@ -24,12 +24,12 @@ Swift provides the host app and Packet Tunnel Network Extension; gomobile builds
 ## Use
 
 1. Install Apple's TestFlight and open the [public join link](https://testflight.apple.com/join/x52N41V1).
-2. Install the iOS 2.4.0 build.
+2. Install the iOS 2.4.1 build.
 3. Import a real profile.masque issued for this device; the sample is format-only. Do not reuse an active profile from another device.
 4. Allow VPN configuration when iOS asks, then connect.
 5. Verify the VPS exit address, DNS, and application traffic.
 
-Existing profiles and certificates remain unchanged. iOS 2.4.0 connects over UDP or TCP to the v2.4.0 server and to v2.0.0 and later servers.
+Existing profiles and certificates remain unchanged. iOS 2.4.1 connects over UDP or TCP to the v2.4.1 server and to v2.0.0 and later servers.
 
 Ping on iOS is the smoothed QUIC RTT.
 

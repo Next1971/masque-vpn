@@ -5,15 +5,15 @@
 
 Self-hosted MASQUE CONNECT-IP VPN: your VPS, your certificate authority, one profile per device. HTTP/3 over QUIC (UDP) is the normal transport; HTTP/2 over TCP is available on the same port number. VPN access requires a valid client certificate.
 
-Clients: Android, Android TV, Windows, and iOS 2.4.0 via TestFlight. No IPA is attached to GitHub Releases.
+Clients: Android, Android TV, Windows, and iOS 2.4.1 via TestFlight. No IPA is attached to GitHub Releases.
 
 Open source: the server runs on a VPS you control. Security reports go through the [security policy](SECURITY.md).
 
-## Current release: v2.4.0
+## Current release: v2.4.1
 
-[Download v2.4.0](../../releases/tag/v2.4.0) · [Latest release](../../releases/latest) · [Changelog](CHANGELOG.md)
+[Download v2.4.1](../../releases/tag/v2.4.1) · [Latest release](../../releases/latest) · [Changelog](CHANGELOG.md)
 
-**In Latest:** the server and all clients, **v2.4.0**: Linux server binaries, `install.sh`, `gen-config.sh`, Docker sources, Android phone, Android TV, Windows, and the `masque-setup.exe` helper. iOS: **2.4.0 on [TestFlight](https://testflight.apple.com/join/x52N41V1)**. No IPA in this drop.
+**In Latest:** the server and all clients, **v2.4.1**: Linux server binaries, `install.sh`, `gen-config.sh`, Docker sources, Android phone, Android TV, Windows, and the `masque-setup.exe` helper. iOS: **2.4.1 on [TestFlight](https://testflight.apple.com/join/x52N41V1)**. No IPA in this drop.
 
 ### What changed in v2.4.0
 
@@ -33,7 +33,7 @@ Android, Android TV, and Windows offer Automatic / UDP only / TCP only, configur
 
 ### Compatibility and upgrades
 
-Existing profiles and certificates remain unchanged. Install the v2.4.0 APK or MSI over the previous client. An existing server takes the v2.4.0 binary in place of v2.0.0, v2.1.0, or v2.3.0; do not run `install.sh` on it. The new options stay off until configured: a profile issued earlier works as it did, and the DNS-over-HTTPS lookup is the only change it will notice. Older clients connect to the v2.4.0 server as before.
+Existing profiles and certificates remain unchanged. Install the v2.4.1 APK or MSI over the previous client. An existing server takes the v2.4.1 binary in place of v2.0.0, v2.1.0, or v2.3.0; do not run `install.sh` on it. The new options stay off until configured: a profile issued earlier works as it did, and the DNS-over-HTTPS lookup is the only change it will notice. Older clients connect to the v2.4.1 server as before.
 
 
 
@@ -42,10 +42,10 @@ Existing profiles and certificates remain unchanged. Install the v2.4.0 APK or M
 | Path | Status and requirements | Guide |
 |---|---|---|
 | Manual SSH installation | Recommended; Linux VPS you control; review commands before running them | [Server guide](server/README.md) |
-| Docker Compose | Linux host; host networking, NET_ADMIN, /dev/net/tun; sources in masque-docker-2.4.0.zip, image tag masque-vpn-server:2.4.0 | [Docker guide](server/README.md#docker) |
+| Docker Compose | Linux host; host networking, NET_ADMIN, /dev/net/tun; sources in masque-docker-2.4.1.zip, image tag masque-vpn-server:2.4.1 | [Docker guide](server/README.md#docker) |
 | Windows VPS Setup Helper | masque-setup.exe with the Linux server binary beside it; deploys UDP and TCP and an optional second port | [Setup Helper guide](windows/README.md#install-the-server-from-windows-masque-setupexe) |
 
-v2.4.0 attaches the server binaries, `install.sh`, `gen-config.sh`, the Docker sources, the phone APK, TV APK, Windows MSI, and `masque-setup.exe`.
+v2.4.1 attaches the server binaries, `install.sh`, `gen-config.sh`, the Docker sources, the phone APK, TV APK, Windows MSI, and `masque-setup.exe`.
 
 install.sh is for a new server installation: it verifies SHA256SUMS and refuses to replace an existing CA, configuration, or service. Do not treat it as an in-place upgrade command. Follow the [server guide](server/README.md) for deployment details.
 
@@ -55,10 +55,10 @@ Generate a separate profile.masque bundle for each device; see [issuing client c
 
 | Platform | Start here |
 |---|---|
-| Android | Install the v2.4.0 phone APK, import the profile, grant VPN permission, connect. [Android guide](android/README.md) |
-| Android TV | Install the v2.4.0 TV APK. Clipboard/paste-text import is available. [Android guide](android/README.md) |
-| Windows | Install the v2.4.0 MSI (one UAC prompt). It replaces the previous service automatically. Open MASQUE VPN, import the profile, connect. Daily use does not require administrator privileges; closing the window leaves the tunnel running. The MSI is not Authenticode-signed. [Windows guide](windows/README.md) |
-| iOS | Install iOS 2.4.0 through [TestFlight](https://testflight.apple.com/join/x52N41V1), then import a device-specific profile. [iOS guide](ios/README.md) |
+| Android | Install the v2.4.1 phone APK, import the profile, grant VPN permission, connect. [Android guide](android/README.md) |
+| Android TV | Install the v2.4.1 TV APK. Clipboard/paste-text import is available. [Android guide](android/README.md) |
+| Windows | Install the v2.4.1 MSI (one UAC prompt). It replaces the previous service automatically. Open MASQUE VPN, import the profile, connect. Daily use does not require administrator privileges; closing the window leaves the tunnel running. The MSI is not Authenticode-signed. [Windows guide](windows/README.md) |
+| iOS | Install iOS 2.4.1 through [TestFlight](https://testflight.apple.com/join/x52N41V1), then import a device-specific profile. [iOS guide](ios/README.md) |
 
 ## Security and limitations
 

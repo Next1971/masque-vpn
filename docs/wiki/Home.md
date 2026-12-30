@@ -2,7 +2,7 @@
 
 MASQUE VPN is a self-hosted VPN using MASQUE CONNECT-IP with client-certificate authentication. Run the server on your own VPS and issue a separate profile for each device.
 
-Current GitHub Latest: [v2.4.0](https://github.com/Next1971/masque-vpn/releases/tag/v2.4.0): the server, Docker sources, Android phone, Android TV, Windows, and the `masque-setup.exe` helper. iOS is [2.4.0 on TestFlight](https://testflight.apple.com/join/x52N41V1). No IPA is attached to GitHub Releases.
+Current GitHub Latest: [v2.4.1](https://github.com/Next1971/masque-vpn/releases/tag/v2.4.1): the server, Docker sources, Android phone, Android TV, Windows, and the `masque-setup.exe` helper. iOS is [2.4.1 on TestFlight](https://testflight.apple.com/join/x52N41V1). No IPA is attached to GitHub Releases.
 
 ## What changed in v2.4.0
 
@@ -22,14 +22,14 @@ Current GitHub Latest: [v2.4.0](https://github.com/Next1971/masque-vpn/releases/
 
 ## Start here
 
-1. Read the [repository README](https://github.com/Next1971/masque-vpn#readme) and [v2.4.0 release notes](https://github.com/Next1971/masque-vpn/releases/tag/v2.4.0).
+1. Read the [repository README](https://github.com/Next1971/masque-vpn#readme) and [v2.4.1 release notes](https://github.com/Next1971/masque-vpn/releases/tag/v2.4.1).
 2. Choose an installation path in the [server guide](https://github.com/Next1971/masque-vpn/blob/main/server/README.md): manual SSH, Docker Compose, or the Windows VPS Setup Helper.
 3. [Issue a separate configuration bundle for each device](https://github.com/Next1971/masque-vpn/blob/main/docs/CLIENTS.md). Keep profiles and private keys private.
 4. Follow the relevant client guide: [Android / Android TV](https://github.com/Next1971/masque-vpn/blob/main/android/README.md), [Windows](https://github.com/Next1971/masque-vpn/blob/main/windows/README.md), or [iOS](https://github.com/Next1971/masque-vpn/blob/main/ios/README.md).
 
 ## Compatibility and upgrades
 
-Profiles and certificates do not change. The v2.4.0 clients use the v2.4.0 server, and connect to servers from v2.0.0 on over UDP and TCP. Older UDP clients, including v1.7.1, still work with that server over UDP. iOS 2.4.0 on TestFlight uses the same server over UDP or TCP.
+Profiles and certificates do not change. The v2.4.1 clients use the v2.4.1 server, and connect to servers from v2.0.0 on over UDP and TCP. Older UDP clients, including v1.7.1, still work with that server over UDP. iOS 2.4.1 on TestFlight uses the same server over UDP or TCP.
 
 install.sh is a fresh-install path and refuses to overwrite an existing CA, configuration, or service. Read the server documentation before upgrading; do not regenerate the CA just to update the server binary.
 

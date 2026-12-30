@@ -1,19 +1,19 @@
 # Roadmap
 
-> Status: 30 December 2026, after release v2.4.0. This page has three parts: what is released, what the product does today, and what is planned. Version-by-version history is in the [changelog](../CHANGELOG.md) and in [GitHub Releases](../../../releases).
+> Status: 30 December 2026, after release v2.4.1. This page has three parts: what is released, what the product does today, and what is planned. Version-by-version history is in the [changelog](../CHANGELOG.md) and in [GitHub Releases](../../../releases).
 
 ## Current releases
 
 | Release | Status | Scope |
 |---|---|---|
-| [v2.4.0](../../../releases/tag/v2.4.0) | GitHub Latest: server and all clients | A browser-shaped TLS handshake on TCP, DNS-over-HTTPS for the server's name, jittered keepalives, an optional server port range. Linux server, `install.sh`, `gen-config.sh`, Docker sources, Android phone and TV APKs, Windows MSI, `masque-setup.exe`. iOS 2.4.0 on [TestFlight](https://testflight.apple.com/join/x52N41V1). |
-| [v2.3.0](../../../releases/tag/v2.3.0) | Previous release, replaced by v2.4.0 | ECH on both transports, QUIC version 2 first, no UDP probe, a CA name per installation, an optional public certificate with a cover site, self-reconnect for Windows and iOS. |
+| [v2.4.1](../../../releases/tag/v2.4.1) | GitHub Latest: server and all clients | Same as v2.4.0 with the `compress` and `brotli` dependency updates (v2.4.0's Dependabot alerts). |
+| [v2.4.0](../../../releases/tag/v2.4.0) | Previous release | A browser-shaped TLS handshake on TCP, DNS-over-HTTPS for the server's name, jittered keepalives, an optional server port range. Linux server, `install.sh`, `gen-config.sh`, Docker sources, Android phone and TV APKs, Windows MSI, `masque-setup.exe`. iOS 2.4.0 on [TestFlight](https://testflight.apple.com/join/x52N41V1). |
 
 Older releases are listed in the [changelog](../CHANGELOG.md).
 
 ## What is delivered
 
-Everything in this section is in v2.4.0.
+Everything in this section is in v2.4.1.
 
 ### Transport and what the network sees
 

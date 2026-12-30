@@ -2,6 +2,16 @@
 
 All notable changes to MASQUE VPN are documented here.
 
+## [v2.4.1] - 2026-12-30
+
+**GitHub Latest. Server and clients.** Replaces [v2.4.0](https://github.com/Next1971/masque-vpn/releases/tag/v2.4.0) with a dependency update; no feature changes.
+
+### Security
+
+- `github.com/klauspost/compress` 1.17.4 → 1.21.0 and `github.com/andybalholm/brotli` 1.0.6 → 1.3.0. Both came in with uTLS in v2.4.0 and had open Dependabot alerts: a panic on malformed zstd and brotli input. The client advertises brotli certificate compression, so a server, or whoever answers in its place before the certificate is verified, could reach that decoder and crash the client process. Not a code execution or an information leak.
+- `install.sh` and the setup helper download the v2.4.1 server by default when no binary is supplied.
+- Android `versionName` 2.4.1 / 2.4.1-tv, `versionCode` 33. Windows shows v2.4.1. iOS 2.4.1 through TestFlight. Docker image tag `masque-vpn-server:2.4.1`.
+
 ## [v2.4.0] - 2026-12-30
 
 **GitHub Latest. Server and clients.** Replaces [v2.3.0](https://github.com/Next1971/masque-vpn/releases/tag/v2.3.0). What the tunnel looks like on the wire, on top of the hardening of v2.3.0. iOS 2.4.0 is on [TestFlight](https://testflight.apple.com/join/x52N41V1); no IPA is attached. Docker sources are back in the release, built against this tree.

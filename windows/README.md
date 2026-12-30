@@ -1,6 +1,6 @@
 # MASQUE VPN — Windows client
 
-The published **v2.4.0** Windows client supports HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP, with client-certificate authentication and a Wintun adapter, Encrypted Client Hello, QUIC version 2, and a browser-shaped handshake on TCP. The matching server is **v2.4.0**.
+The published **v2.4.1** Windows client supports HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP, with client-certificate authentication and a Wintun adapter, Encrypted Client Hello, QUIC version 2, and a browser-shaped handshake on TCP. The matching server is **v2.4.1**.
 
 A LocalSystem service owns the tunnel; the Fyne GUI imports profiles and sends commands over a named pipe. Installation requires elevation, but normal GUI use does not. Closing the window leaves the tunnel running.
 
@@ -11,8 +11,8 @@ A LocalSystem service owns the tunnel; the Fyne GUI imports profiles and sends c
 - **Keepalives do not keep a rhythm.** The ping interval and the silence limits are drawn at random for every connection.
 - **Port range (optional).** A profile with `hop_ports` draws a port of the range for every connection; the server needs the matching redirect.
 - **One core for every platform.** This client now runs the same Go core as Android and iOS.
-- The attached `masque-setup.exe` deploys the **v2.4.0** server.
-- The main window shows **v2.4.0**. The package is still not Authenticode-signed; SmartScreen shows its standard warning for an unknown publisher.
+- The attached `masque-setup.exe` deploys the **v2.4.1** server; v2.4.1 is the dependency security update of v2.4.0 (`compress`, `brotli`).
+- The main window shows **v2.4.1**. The package is still not Authenticode-signed; SmartScreen shows its standard warning for an unknown publisher.
 
 
 ## What changed in v2.3.0
@@ -32,9 +32,9 @@ A LocalSystem service owns the tunnel; the Fyne GUI imports profiles and sends c
 
 ## Install from a release
 
-1. Download masque-2.4.0.msi from [v2.4.0](../../releases/tag/v2.4.0).
+1. Download masque-2.4.1.msi from [v2.4.1](../../releases/tag/v2.4.1).
 2. Run it and approve the UAC prompt. That is the update: you do not copy `masque-svc.exe` by hand.
-3. Open MASQUE VPN from the Start menu as a normal user and confirm the version line is v2.4.0.
+3. Open MASQUE VPN from the Start menu as a normal user and confirm the version line is v2.4.1.
 4. Import a device-specific profile.masque if this machine does not already have one. See [issuing client configurations](../docs/CLIENTS.md).
 5. Select Automatic, UDP only, or TCP only. Start with MTU 1340, then connect and verify the VPS exit address.
 
@@ -52,13 +52,13 @@ Pick the active profile in the GUI dropdown. Switching to another profile while 
 
 ### Compatibility
 
-Existing profiles and certificates remain unchanged. The v2.4.0 client connects to the v2.4.0 server and to v2.0.0 and later servers over UDP or TCP; TCP requires a v2.0.0 or later server. Older clients connect to the v2.4.0 server as before.
+Existing profiles and certificates remain unchanged. The v2.4.1 client connects to the v2.4.1 server and to v2.0.0 and later servers over UDP or TCP; TCP requires a v2.0.0 or later server. Older clients connect to the v2.4.1 server as before.
 
 ## Install the server from Windows (masque-setup.exe)
 
 The helper connects as root and changes systemd, firewall rules, and credentials. Use a VPS you can recover or rebuild. Prefer the [manual server guide](../server/README.md) when you want to review each deployment step.
 
-Download masque-setup.exe and the matching vpn-server-linux-amd64 or vpn-server-linux-arm64 from v2.4.0. Put them in the same folder, or select the binary in the UI. The installer does not embed the Linux server and is separate from the VPN-client MSI.
+Download masque-setup.exe and the matching vpn-server-linux-amd64 or vpn-server-linux-arm64 from v2.4.1. Put them in the same folder, or select the binary in the UI. The installer does not embed the Linux server and is separate from the VPN-client MSI.
 
 Supported targets: Ubuntu 22.04/24.04/26.04 or Debian 12, with systemd, apt, and /dev/net/tun.
 

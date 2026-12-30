@@ -1,6 +1,6 @@
 # MASQUE VPN server installation
 
-This guide describes the server in [v2.4.0](../../releases/tag/v2.4.0): Encrypted Client Hello, a cover site, an optional public server certificate, QUIC version 2, and an optional port range redirected to the server's port, with HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP on the same port number (see [v2.4.0](../CHANGELOG.md#v240---2026-12-30) in the changelog).
+This guide describes the server in [v2.4.1](../../releases/tag/v2.4.1): Encrypted Client Hello, a cover site, an optional public server certificate, QUIC version 2, and an optional port range redirected to the server's port, with HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP on the same port number (see [v2.4.1](../CHANGELOG.md#v240---2026-12-30) in the changelog).
 
 By default the server certificate is signed by the private CA. On TCP, a valid client certificate plus an HTTP/2 CONNECT-IP request opens the VPN. Browsers and connections without a valid client certificate receive an HTML page, not tunnel access, and a browser shows a certificate warning first. UDP does not serve a website. [A public certificate with a cover site](#public-certificate-and-a-cover-site) is an optional setup for a server on port 443.
 
@@ -9,11 +9,11 @@ Review privileged commands before use.
 ## Choose a deployment path
 
 - Manual installation below: Linux VPS with systemd, a public address, and /dev/net/tun. The manual guide was tested on Ubuntu 22.04.
-- install.sh from [v2.4.0](../../releases/tag/v2.4.0): fresh Ubuntu/Debian installation as root, with MASQUE_HOST and MASQUE_PORT. It checks SHA256SUMS and refuses to overwrite an existing CA, configuration, or service. Review the script before running it; it is not an in-place upgrade command.
-- [Windows VPS Setup Helper](../windows/README.md#install-the-server-from-windows-masque-setupexe): Ubuntu 22.04/24.04/26.04 or Debian 12. The v2.4.0 wizard deploys UDP and TCP, an optional second port, and displays a profile QR code.
-- [Docker](#docker): Linux-host deployment; the sources are in masque-docker-2.4.0.zip and in the `server/` tree of this repository.
+- install.sh from [v2.4.1](../../releases/tag/v2.4.1): fresh Ubuntu/Debian installation as root, with MASQUE_HOST and MASQUE_PORT. It checks SHA256SUMS and refuses to overwrite an existing CA, configuration, or service. Review the script before running it; it is not an in-place upgrade command.
+- [Windows VPS Setup Helper](../windows/README.md#install-the-server-from-windows-masque-setupexe): Ubuntu 22.04/24.04/26.04 or Debian 12. The v2.4.1 wizard deploys UDP and TCP, an optional second port, and displays a profile QR code.
+- [Docker](#docker): Linux-host deployment; the sources are in masque-docker-2.4.1.zip and in the `server/` tree of this repository.
 
-For an existing installation, preserve the CA, certificates, profiles, and configuration. Inspect the actual systemd ExecStart path before replacing its binary; do not generate a new CA merely to upgrade. A v2.0.0 or v2.1.0 server can be replaced with the v2.4.0 binary without issuing new profiles: the old configuration file is accepted, and the new options stay off until they are set. Back up credentials/configuration securely and plan a maintenance window.
+For an existing installation, preserve the CA, certificates, profiles, and configuration. Inspect the actual systemd ExecStart path before replacing its binary; do not generate a new CA merely to upgrade. A v2.0.0 or v2.1.0 server can be replaced with the v2.4.1 binary without issuing new profiles: the old configuration file is accepted, and the new options stay off until they are set. Back up credentials/configuration securely and plan a maintenance window.
 
 ## 1. Prerequisites and network access
 
@@ -36,12 +36,12 @@ These ceilings help QUIC avoid kernel queue drops under load. The supplied syste
 
 ## 2. Obtain the server
 
-Download vpn-server-linux-amd64 or vpn-server-linux-arm64 for the VPS architecture from [v2.4.0](../../releases/tag/v2.4.0), and check the matching SHA256SUMS entry before deployment. The binary contains no certificates or keys.
+Download vpn-server-linux-amd64 or vpn-server-linux-arm64 for the VPS architecture from [v2.4.1](../../releases/tag/v2.4.1), and check the matching SHA256SUMS entry before deployment. The binary contains no certificates or keys.
 
 To build the tagged release instead:
 
 ```bash
-git clone --branch v2.4.0 --depth 1 https://github.com/Next1971/masque-vpn.git
+git clone --branch v2.4.1 --depth 1 https://github.com/Next1971/masque-vpn.git
 cd masque-vpn/android/go-src/masque-vpn
 go build -trimpath -ldflags "-s -w" -o vpn-server ./cmd/poc-server
 ```
@@ -203,7 +203,7 @@ MASQUE_HOST=vpn.example.com MASQUE_PORT=443 MASQUE_HOP_PORTS=20000-29999 bash in
 
 Use a Linux host with Docker Engine. Host networking, NET_ADMIN, and /dev/net/tun are required. Docker Desktop is not the reference deployment.
 
-The release provides masque-docker-2.4.0.zip with the Docker sources, not a prebuilt image tarball. The documented image tag is masque-vpn-server:2.4.0. Build against the matching release tree.
+The release provides masque-docker-2.4.1.zip with the Docker sources, not a prebuilt image tarball. The documented image tag is masque-vpn-server:2.4.1. Build against the matching release tree.
 
 After generating configuration, from the repository root, adjust the source paths below if your out/ directory is under server/scripts/:
 
@@ -267,7 +267,7 @@ route = "0.0.0.0/0"
 # route_v6 = "::/0"
 ```
 
-Server TUN MTU is separate from the v2.4.0 Android/TV/Windows client default of 1340. Preserve the values appropriate for the deployed configuration.
+Server TUN MTU is separate from the v2.4.1 Android/TV/Windows client default of 1340. Preserve the values appropriate for the deployed configuration.
 
 IPv6 transport to the VPS and IPv6 inside the tunnel are separate. QUIC over IPv6 is supported in the newer client line; the old IPv4-only warning is not a blanket restriction on current clients. IPv6 inside the tunnel requires WAN IPv6, IPv6 forwarding, matching client routes, and appropriate NAT66/firewall rules. Account for older clients before publishing AAAA records.
 
