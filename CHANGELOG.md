@@ -2,6 +2,36 @@
 
 All notable changes to MASQUE VPN are documented here.
 
+## [v2.4.0] - 2026-12-30
+
+**GitHub Latest. Server and clients.** Replaces [v2.3.0](https://github.com/Next1971/masque-vpn/releases/tag/v2.3.0). What the tunnel looks like on the wire, on top of the hardening of v2.3.0. iOS 2.4.0 is on [TestFlight](https://testflight.apple.com/join/x52N41V1); no IPA is attached. Docker sources are back in the release, built against this tree.
+
+### Added
+
+- **A browser-shaped handshake on the TCP transport.** The TLS handshake is made with uTLS and carries a ClientHello with the shape of a desktop Chrome: its cipher, group, and signature lists, GREASE values, and an extension order shuffled for every connection. The first record leaves in two TCP segments. The HTTP/2 session runs on a small client of this project, which sends the request headers a browser sends to the CONNECT-IP endpoint. Verified against the reference ClientHello captured from Chrome 159.
+- **The server's name is resolved over DNS-over-HTTPS.** A hostname in the profile is looked up through two public resolvers by address, with the same handshake and HTTP/2 the VPN connection uses. The network's own resolver does not see the name, and a plain DNS answer cannot be rewritten on the way. When both resolvers fail, the system resolver is asked as before. iOS asks through Network Extension connections so the lookup stays on the physical path. `[server] lookup = "system"` keeps the system resolver alone.
+- **Port hopping.** `install.sh` takes `MASQUE_HOP_PORTS=FIRST-LAST` (for example `20000-29999`): the range is redirected to the server's port for UDP and TCP, opened in the firewall, and written into profiles as `[server].hop_ports` (`gen-config.sh --hop-ports`). A profile with the range draws one port of it for every connection and goes there first; a reconnect draws another. The profile ports follow when the range does not answer: on QUIC once every attempt on it has failed or after 3 seconds, on TCP in address order. The range must not hold port 22 or the server's own port. Off until configured.
+- `Docker sources for this tree` (`masque-docker-2.4.0.zip`): the image tag is `masque-vpn-server:2.4.0`.
+
+### Changed
+
+- **Keepalives do not keep a rhythm.** The TCP ping interval is drawn from 12 to 28 seconds and the QUIC idle timeout from 25 to 50 seconds for every connection, where both were fixed before. A silent session is given up sooner: a TCP session after three unanswered pings, QUIC as before after 45 seconds without a packet from the server.
+- The Windows client now uses the same Go core as Android and iOS; its own copy of the core is gone.
+- The fallback connection made without ECH carries no ECH extension at all. Before, an empty placeholder was sent, which a network that drops ECH dropped as well.
+- Dependencies: quic-go 0.67.0 and connect-ip-go 0.9.0.
+
+### Fixed
+
+- Two defects in the HTTP/2 client that carried the TCP session: data that had arrived before the end of the stream was dropped when the end was seen first, and the headers of two parallel streams could go out in another order than their numbers, which a server must reject. The first could lose the last capsules of a burst.
+- `install.sh` and the setup helper download the v2.4.0 server by default when no binary is supplied (was v2.3.0).
+
+### Compatibility
+
+- Existing profiles and certificates work unchanged. The lookup of the server's name now goes over DNS-over-HTTPS for every profile that names a host; profiles that name an address are not affected.
+- The name may now resolve to an IPv6 address the system resolver did not return. The core lists IPv6 first, as before.
+- Old clients connect to the new server as before. A client from this tree connects to a v2.0.0 or later server as the v2.3.0 client did.
+- Android: `versionName` 2.4.0 / 2.4.0-tv, `versionCode` 32. Windows shows v2.4.0. iOS 2.4.0 through TestFlight.
+
 ## [v2.3.0] - 2026-12-05
 
 **GitHub Latest. Server and clients.** Replaces Latest [v2.2.0](https://github.com/Next1971/masque-vpn/releases/tag/v2.2.0) and the server [v2.1.0](https://github.com/Next1971/masque-vpn/releases/tag/v2.1.0). Transport hardening on the server and in the clients, plus reconnect fixes for Windows and iOS. iOS 2.3.0 (Apple build 47) is on [TestFlight](https://testflight.apple.com/join/x52N41V1); no IPA is attached.

@@ -1,19 +1,19 @@
 # MASQUE VPN server installation
 
-This guide describes the server in [v2.3.0](../../releases/tag/v2.3.0): Encrypted Client Hello, a cover site, an optional public server certificate, and QUIC version 2, with the earlier HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP on the same port number (see [v2.3.0](../CHANGELOG.md#v230---2026-12-05) in the changelog). VPN access requires a valid client certificate.
+This guide describes the server in [v2.4.0](../../releases/tag/v2.4.0): Encrypted Client Hello, a cover site, an optional public server certificate, QUIC version 2, and an optional port range redirected to the server's port, with HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP on the same port number (see [v2.4.0](../CHANGELOG.md#v240---2026-12-30) in the changelog).
 
 By default the server certificate is signed by the private CA. On TCP, a valid client certificate plus an HTTP/2 CONNECT-IP request opens the VPN. Browsers and connections without a valid client certificate receive an HTML page, not tunnel access, and a browser shows a certificate warning first. UDP does not serve a website. [A public certificate with a cover site](#public-certificate-and-a-cover-site) is an optional setup for a server on port 443.
 
-Experimental software; no independent security audit. Review privileged commands before use.
+Review privileged commands before use.
 
 ## Choose a deployment path
 
 - Manual installation below: Linux VPS with systemd, a public address, and /dev/net/tun. The manual guide was tested on Ubuntu 22.04.
-- install.sh from [v2.3.0](../../releases/tag/v2.3.0): fresh Ubuntu/Debian installation as root, with MASQUE_HOST and MASQUE_PORT. It checks SHA256SUMS and refuses to overwrite an existing CA, configuration, or service. Review the script before running it; it is not an in-place upgrade command.
-- [Windows VPS Setup Helper](../windows/README.md#install-the-server-from-windows-masque-setupexe): experimental; Ubuntu 22.04/24.04/26.04 or Debian 12. The v2.3.0 wizard deploys UDP and TCP, an optional second port, and displays a profile QR.
-- [Docker](#docker): experimental Linux-host deployment; sources from v2.1.0.
+- install.sh from [v2.4.0](../../releases/tag/v2.4.0): fresh Ubuntu/Debian installation as root, with MASQUE_HOST and MASQUE_PORT. It checks SHA256SUMS and refuses to overwrite an existing CA, configuration, or service. Review the script before running it; it is not an in-place upgrade command.
+- [Windows VPS Setup Helper](../windows/README.md#install-the-server-from-windows-masque-setupexe): Ubuntu 22.04/24.04/26.04 or Debian 12. The v2.4.0 wizard deploys UDP and TCP, an optional second port, and displays a profile QR code.
+- [Docker](#docker): Linux-host deployment; the sources are in masque-docker-2.4.0.zip and in the `server/` tree of this repository.
 
-For an existing installation, preserve the CA, certificates, profiles, and configuration. Inspect the actual systemd ExecStart path before replacing its binary; do not generate a new CA merely to upgrade. A v2.0.0 or v2.1.0 server can be replaced with the v2.3.0 binary without issuing new profiles: the old configuration file is accepted, and the new options stay off until they are set. Back up credentials/configuration securely and plan a maintenance window.
+For an existing installation, preserve the CA, certificates, profiles, and configuration. Inspect the actual systemd ExecStart path before replacing its binary; do not generate a new CA merely to upgrade. A v2.0.0 or v2.1.0 server can be replaced with the v2.4.0 binary without issuing new profiles: the old configuration file is accepted, and the new options stay off until they are set. Back up credentials/configuration securely and plan a maintenance window.
 
 ## 1. Prerequisites and network access
 
@@ -36,12 +36,12 @@ These ceilings help QUIC avoid kernel queue drops under load. The supplied syste
 
 ## 2. Obtain the server
 
-Download vpn-server-linux-amd64 or vpn-server-linux-arm64 for the VPS architecture from [v2.3.0](../../releases/tag/v2.3.0), and check the matching SHA256SUMS entry before deployment. The binary contains no certificates or keys.
+Download vpn-server-linux-amd64 or vpn-server-linux-arm64 for the VPS architecture from [v2.4.0](../../releases/tag/v2.4.0), and check the matching SHA256SUMS entry before deployment. The binary contains no certificates or keys.
 
 To build the tagged release instead:
 
 ```bash
-git clone --branch v2.3.0 --depth 1 https://github.com/Next1971/masque-vpn.git
+git clone --branch v2.4.0 --depth 1 https://github.com/Next1971/masque-vpn.git
 cd masque-vpn/android/go-src/masque-vpn
 go build -trimpath -ldflags "-s -w" -o vpn-server ./cmd/poc-server
 ```
@@ -184,11 +184,26 @@ systemctl status masque.service --no-pager
 
 The supplied unit configures forwarding, UDP buffer ceilings, and NAT. Graceful shutdown is supported on SIGTERM/SIGINT.
 
+## Port range (port hopping)
+
+`install.sh` can redirect a whole range of ports to the server's port, so that a client is not tied to one port:
+
+```bash
+MASQUE_HOST=vpn.example.com MASQUE_PORT=443 MASQUE_HOP_PORTS=20000-29999 bash install.sh
+```
+
+- The range is `FIRST-LAST`. It must not hold port 22 (redirecting it would lock SSH out) or the server's own port.
+- UDP and TCP are redirected with iptables and ip6tables rules that the service adds again before every start; ufw, when present, allows the range.
+- `gen-config.sh` writes the range into every profile as `[server] hop_ports`. `gen-config.sh --hop-ports FIRST-LAST` sets it when issuing profiles later.
+- A client with the range draws one port of it for every connection. When the range does not answer, it falls back to the profile ports.
+- An existing installation does not get the range from a binary update. The redirect rules above are what `install.sh` adds to the service unit; add them by hand, the same way, if you want the range on a server that was installed without it.
+
+
 ## Docker
 
 Use a Linux host with Docker Engine. Host networking, NET_ADMIN, and /dev/net/tun are required. Docker Desktop is not the reference deployment.
 
-The release provides masque-docker-2.1.0.zip with Docker sources, not a prebuilt image tarball. The documented image tag is masque-vpn-server:2.1.0. Build against the matching release tree.
+The release provides masque-docker-2.4.0.zip with the Docker sources, not a prebuilt image tarball. The documented image tag is masque-vpn-server:2.4.0. Build against the matching release tree.
 
 After generating configuration, from the repository root, adjust the source paths below if your out/ directory is under server/scripts/:
 
@@ -252,7 +267,7 @@ route = "0.0.0.0/0"
 # route_v6 = "::/0"
 ```
 
-Server TUN MTU is separate from the v2.1.0 Android/TV/Windows client default of 1340. Preserve the values appropriate for the deployed configuration.
+Server TUN MTU is separate from the v2.4.0 Android/TV/Windows client default of 1340. Preserve the values appropriate for the deployed configuration.
 
 IPv6 transport to the VPS and IPv6 inside the tunnel are separate. QUIC over IPv6 is supported in the newer client line; the old IPv4-only warning is not a blanket restriction on current clients. IPv6 inside the tunnel requires WAN IPv6, IPv6 forwarding, matching client routes, and appropriate NAT66/firewall rules. Account for older clients before publishing AAAA records.
 

@@ -1,6 +1,14 @@
 # MASQUE VPN — Android and Android TV
 
-Android clients use Kotlin, VpnService, and a shared Go core packaged as masque.aar through gomobile. The published **v2.3.0** clients support HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP, with Encrypted Client Hello and QUIC version 2. The matching server is **v2.3.0**.
+Android clients use Kotlin, VpnService, and a shared Go core packaged as masque.aar through gomobile. The published **v2.4.0** clients support HTTP/3 CONNECT-IP over QUIC/UDP and HTTP/2 CONNECT-IP over TLS/TCP, with Encrypted Client Hello, QUIC version 2, and a browser-shaped handshake on TCP. The matching server is **v2.4.0**.
+
+## What changed in v2.4.0
+
+- **The TCP transport looks like a browser.** The TLS handshake carries a ClientHello with the shape of a desktop Chrome, sent in two TCP segments.
+- **The server's name is resolved over DNS-over-HTTPS**, with the system resolver as the fallback. A profile can ask for the system resolver alone with `lookup = "system"`.
+- **Keepalives do not keep a rhythm.** The ping interval and the silence limits are drawn at random for every connection.
+- **Port range (optional).** A profile with `hop_ports` draws a port of the range for every connection; the server needs the matching redirect.
+- `versionName` 2.4.0 / 2.4.0-tv, `versionCode` 32.
 
 ## What changed in v2.3.0
 
@@ -20,7 +28,7 @@ The tunnel data-plane watch and redial from v2.1.2–v2.2.0 are unchanged.
 
 ## Install a published APK
 
-1. Download masque-phone-2.3.0.apk and masque-tv-2.3.0.apk from [v2.3.0](../../releases/tag/v2.3.0). Install over the previous flavor; phone and TV packages stay distinct.
+1. Download masque-phone-2.4.0.apk and masque-tv-2.4.0.apk from [v2.4.0](../../releases/tag/v2.4.0). Install over the previous flavor; phone and TV packages stay distinct.
 2. Allow installation from the source used to open the APK, then install the correct flavor.
 3. Import a real profile.masque issued for this device. The bundled sample is a format example, not working credentials.
 4. Grant VPN permission. On phones, allow the battery-optimization exemption if requested.
@@ -29,7 +37,7 @@ The tunnel data-plane watch and redial from v2.1.2–v2.2.0 are unchanged.
 
 The kill switch is optional and off by default. Day/month traffic statistics and ping during TCP sessions are unchanged. QUIC ping is the smoothed QUIC RTT; TCP ping is not QUIC RTT. Automatic is not a fastest-transport benchmark.
 
-Use one profile per device. Existing profiles and certificates remain unchanged. The v2.3.0 clients connect to the v2.3.0 server and to v2.0.0 and v2.1.0 servers over UDP or TCP.
+Use one profile per device. Existing profiles and certificates remain unchanged. The v2.4.0 clients connect to the v2.4.0 server and to v2.0.0 and v2.1.0 servers over UDP or TCP.
 
 ### Phone
 
@@ -62,7 +70,7 @@ These are the checked main-branch settings, not an assertion that every publishe
 | compileSdk / targetSdk / minSdk | 36 / 34 / 24 |
 | NDK | 29.0.13599879 |
 
-app/build.gradle.kts on this tree declares versionName 2.3.0 and versionCode 31 (TV suffix `-tv`). For an older published APK, inspect that release tag rather than assuming main matches the file you installed.
+app/build.gradle.kts on this tree declares versionName 2.4.0 and versionCode 32 (TV suffix `-tv`). For an older published APK, inspect that release tag rather than assuming main matches the file you installed.
 
 ## Build from source
 
@@ -105,4 +113,4 @@ Certificates are kept in app-private storage. A real profile contains the client
 - A TCP website is not proof that VPN authentication or routing works. The private-CA browser warning is not a reason to disable client server-verification.
 - IPv6 transport to the VPS and IPv6 packets inside the tunnel are different capabilities; verify both when needed.
 
-See [server deployment](../server/README.md), [client profiles](../docs/CLIENTS.md), [security policy](../SECURITY.md), and [roadmap](../docs/ROADMAP.md). Earlier test results describe their tested builds and paths, not a blanket stability guarantee for every release.
+See [server deployment](../server/README.md), [client profiles](../docs/CLIENTS.md), [security policy](../SECURITY.md), and [roadmap](../docs/ROADMAP.md). Earlier test results describe their tested builds and paths.

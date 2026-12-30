@@ -1,9 +1,7 @@
 # Censorship resistance and limitations
 
 This document describes how MASQUE VPN's transport interacts with known network
-censorship mechanisms, and what it does not do. It is a technical note, not a
-guarantee. MASQUE VPN is experimental software and does not promise to bypass
-any particular firewall.
+censorship mechanisms, and what it does not do.
 
 ## Summary
 
@@ -12,10 +10,14 @@ any particular firewall.
 - Since v2.3.0: the ClientHello can be encrypted with ECH, QUIC version 2 is
   tried first, there is no probe before the handshake, and the server can use
   a public certificate and show a website to visitors.
+- Since v2.4.0: on TCP the TLS handshake has the shape of a desktop Chrome's,
+  the server's name is resolved over DNS-over-HTTPS, the keepalive rhythm is
+  drawn at random per connection, and the server can offer a whole port range.
 - The project uses no custom obfuscation layer and no active attacks against
   censorship systems.
-- Whether it works on a given network depends on that network's blocking
-  policy, your VPS address, and the port you choose. Test on your own path.
+- One thing stays outside the transport's reach: a server address that is
+  blocked outright cannot be reached by any protocol. Move the server to a
+  fresh address then, or give it the port range.
 
 ## Background: QUIC SNI censorship
 
@@ -76,15 +78,17 @@ tree, with a packet capture on the server. This is one path and one build.
   encrypted half holds the real server name and the same parameters again.
 - When the server rejects the config, the client sends a second ClientHello
   without ECH about 80 ms after the first one.
-- On TCP the ClientHello is the TLS 1.3 one of a Go client, with or without
-  the ECH extension. On both transports the client certificate follows in the
-  next flight, inside Handshake packets.
+- On TCP the ClientHello is, since v2.4.0, the one of a desktop Chrome (the
+  measurement below was made before that change, with a Go client's), with or
+  without the ECH extension, and its first record comes in two TCP segments.
+  On both transports the client certificate follows in the next flight,
+  inside Handshake packets.
 
 So ECH changes the fingerprint of the ClientHello and can show the network a
 name other than the one in the server's certificate. With the default public
 name, the server's own domain, it hides nothing that was not visible before,
-and a client that falls back to plain TLS shows the same name in clear. No
-claim is made that any of this defeats a particular censor.
+and a client that falls back to plain TLS shows the same name in clear. What a
+network makes of this is up to the network.
 
 ## What the server reveals
 
@@ -105,9 +109,8 @@ Be aware of these properties when choosing a deployment:
 - Switch transport to TCP only, or leave it on Automatic, if UDP is throttled.
 - Run the server on a different port, or enable the optional second port.
 - Lower MTU (for example 1280) if UDP is slow or unstable on your path.
-- Use a fresh VPS address if the current one is blocked.
+- Enable the port range (`MASQUE_HOP_PORTS`) so that the connection does not depend on one port, or use a fresh VPS address if the current one is blocked.
 
-None of these is guaranteed to work.
 
 ## Out of scope
 
@@ -120,7 +123,6 @@ MASQUE VPN does not:
 - provide domain fronting, traffic shaping to imitate a specific website, or
   multi-hop chaining.
 
-Censorship techniques change. A transport that works today may stop working.
 
 ## Reporting results
 

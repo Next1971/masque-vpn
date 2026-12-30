@@ -1,6 +1,14 @@
 # MASQUE VPN — iOS client (TestFlight)
 
-iOS 2.3.0 (Apple build 47) is available through the [public TestFlight](https://testflight.apple.com/join/x52N41V1) since 5 December 2026 and replaces the 2.1.1 build there; iOS 2.2.0 was never uploaded. GitHub **Latest v2.3.0** is the Android and Windows clients, the `masque-setup.exe` helper, and the server; it does not attach an IPA. iOS 2.3.0 connects over UDP or TCP to the v2.3.0 server and to older servers. This is not an App Store availability announcement.
+iOS 2.4.0 is available through the [public [TestFlight](https://testflight.apple.com/join/x52N41V1)](https://testflight.apple.com/join/x52N41V1) and replaces the 2.3.0 build there. GitHub **Latest v2.4.0** is the Android and Windows clients, the `masque-setup.exe` helper, the server, and the Docker sources; it does not attach an IPA. iOS 2.4.0 connects over UDP or TCP to the v2.4.0 server and to older servers.
+
+## What changed in iOS 2.4.0
+
+- **The server's name is resolved over DNS-over-HTTPS**, through Network Extension TCP connections so the lookup stays on the physical path once the tunnel is up. The system resolver is the fallback.
+- **The TCP transport looks like a browser**, in step with the other clients: a ClientHello with the shape of a desktop Chrome.
+- **Keepalives do not keep a rhythm.**
+- **Port range (optional).** A profile with `hop_ports` draws a port of the range for every connection.
+
 
 ## What changed in iOS 2.3.0
 
@@ -16,12 +24,12 @@ Swift provides the host app and Packet Tunnel Network Extension; gomobile builds
 ## Use
 
 1. Install Apple's TestFlight and open the [public join link](https://testflight.apple.com/join/x52N41V1).
-2. Install the iOS 2.3.0 build.
+2. Install the iOS 2.4.0 build.
 3. Import a real profile.masque issued for this device; the sample is format-only. Do not reuse an active profile from another device.
 4. Allow VPN configuration when iOS asks, then connect.
 5. Verify the VPS exit address, DNS, and application traffic.
 
-Existing profiles and certificates remain unchanged. iOS 2.3.0 connects over UDP or TCP to the v2.3.0 server and to v2.0.0 and v2.1.0 servers.
+Existing profiles and certificates remain unchanged. iOS 2.4.0 connects over UDP or TCP to the v2.4.0 server and to v2.0.0 and later servers.
 
 Ping on iOS is the smoothed QUIC RTT.
 
@@ -133,6 +141,6 @@ Run Actions → TestFlight → Run workflow on the intended branch. Check signin
 - Keep insecure = false. A private-CA browser warning on the server's TCP page is not a reason to disable VPN server verification.
 - The TCP page does not grant VPN access. A valid certificate and CONNECT-IP request are still required.
 - IPv4/IPv6 transport and IPv4/IPv6 inside the tunnel are separate; validate the actual device path rather than assuming platform parity.
-- The extension's APPLICATION_EXTENSION_API_ONLY setting and Go runtime integration require ongoing review; successful compilation is not an independent security audit.
+
 
 See [server guide](../server/README.md), [client profiles](../docs/CLIENTS.md), [security policy](../SECURITY.md), and [roadmap](../docs/ROADMAP.md).
