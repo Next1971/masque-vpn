@@ -1,134 +1,82 @@
 # Roadmap
 
-> Status snapshot: 2026-12-30. This document covers current release status, project decisions, and future work. See [CHANGELOG.md](../CHANGELOG.md) and [GitHub Releases](../../../releases) for detailed release history. Release notes take precedence over older platform-guide introductions.
+> Status: 30 December 2026, after release v2.4.0. This page has three parts: what is released, what the product does today, and what is planned. Version-by-version history is in the [changelog](../CHANGELOG.md) and in [GitHub Releases](../../../releases).
 
 ## Current releases
 
 | Release | Status | Scope |
 |---|---|---|
-| [v2.4.0](../../../releases/tag/v2.4.0) | GitHub Latest, server and clients | Browser-shaped TLS handshake on TCP, DNS-over-HTTPS for the server's name, jittered keepalives, an optional server port range. Linux server, install.sh, gen-config.sh, Docker sources, Android phone/TV APKs, Windows MSI, masque-setup.exe. |
-| iOS 2.4.0 | Current TestFlight client | Public [join link](https://testflight.apple.com/join/x52N41V1). In step with the other clients, and the lookup of the server's name over DNS-over-HTTPS through Network Extension connections. No GitHub IPA. |
-| [v2.3.0](../../../releases/tag/v2.3.0) | Previous server and clients | Replaced by v2.4.0. ECH on both transports, QUIC version 2 first, no UDP probe, a CA name per installation, optional public certificate with a cover site. Reconnect fixes for Windows and iOS. Linux server, install.sh, gen-config.sh, Android phone/TV APKs, Windows MSI, masque-setup.exe. |
-| iOS 2.3.0 | Previous TestFlight client | Public [join link](https://testflight.apple.com/join/x52N41V1). Apple build 47, uploaded 5 December 2026. UDP and TCP, multiple profiles, the 25-second silence watch. No GitHub IPA. |
-| [v2.2.0](../../../releases/tag/v2.2.0) | Superseded client drop | Install v2.4.0 instead. Multi-profile clients; dependency updates. No server binary. iOS 2.2.0 was never uploaded. |
-| [v2.1.3](../../../releases/tag/v2.1.3) | Superseded client drop | Install v2.4.0 instead. Phone whitelist freeze, TV keep-alive, Windows sleep reconnect and MSI service upgrade. No server binary. |
-| [v2.1.0](../../../releases/tag/v2.1.0) | Earlier server | Replaced by v2.3.0 and v2.4.0. Linux server, install.sh, gen-config.sh, checksums, and the Docker sources of that release. |
-| [v2.0.0](../../../releases/tag/v2.0.0) | Earlier pre-release | First TCP CONNECT-IP experiment; fixed client MTU 1340 and automatic fallback after an unanswered UDP probe. TCP required a client certificate at the handshake and did not serve a website. Not Latest. |
-| [v1.7.1](../../../releases/tag/v1.7.1) | Previous Latest | Android phone/TV and Windows clients; UDP-only. No server binary in that release. |
-| [v1.7](../../../releases/tag/v1.7) | Older iOS TestFlight release | Apple build 20, UDP-only. Its 4 December 2026 expiry refers to that older build, not to the current TestFlight build. |
-| [v1.5.6](../../../releases/tag/v1.5.6) | Earlier release | IPv6 QUIC transport, dual-stack server bind, Windows Disconnect fix, and server installation packaging. |
+| [v2.4.0](../../../releases/tag/v2.4.0) | GitHub Latest: server and all clients | A browser-shaped TLS handshake on TCP, DNS-over-HTTPS for the server's name, jittered keepalives, an optional server port range. Linux server, `install.sh`, `gen-config.sh`, Docker sources, Android phone and TV APKs, Windows MSI, `masque-setup.exe`. iOS 2.4.0 on [TestFlight](https://testflight.apple.com/join/x52N41V1). |
+| [v2.3.0](../../../releases/tag/v2.3.0) | Previous release, replaced by v2.4.0 | ECH on both transports, QUIC version 2 first, no UDP probe, a CA name per installation, an optional public certificate with a cover site, self-reconnect for Windows and iOS. |
 
+Older releases are listed in the [changelog](../CHANGELOG.md).
 
-## v2.1.0: delivered
+## What is delivered
 
-### Transport, authentication, and client controls
+Everything in this section is in v2.4.0.
 
-- HTTP/3 CONNECT-IP over QUIC/UDP remains the normal tunnel transport.
-- The server also listens for HTTP/2 CONNECT-IP over TCP on the same port number.
-- On UDP, a valid client certificate from the private CA is required.
-- On TCP, the TLS handshake requests but does not require a client certificate. A valid client certificate and an HTTP/2 CONNECT-IP request are required to open the VPN. Browsers, missing certificates, and invalid certificates receive an HTML page rather than tunnel access.
-- The server certificate is still signed by the private CA. A browser shows a certificate warning before the page. UDP does not serve a website.
-- Android phone, Android TV, and Windows expose Automatic / UDP only / TCP only transport selection and a configurable MTU with default 1340.
-- These clients also expose a kill switch (off by default), day/month traffic statistics, and ping on TCP sessions. QUIC ping remains the smoothed QUIC RTT; TCP ping must not be described as QUIC RTT.
-- The v2.1.0-era iOS TestFlight build (iOS 2.0) was UDP only at that time. Current TestFlight builds carry UDP and TCP; see the current releases table.
+### Transport and what the network sees
 
-### Compatibility and deployment
+- [x] HTTP/3 CONNECT-IP (RFC 9484) over QUIC/UDP as the normal transport, and HTTP/2 CONNECT-IP over TLS/TCP on the same port number.
+- [x] Automatic / UDP only / TCP only on every client. Automatic starts QUIC version 2 at once, version 1 after one second, TCP after 1.2 seconds, and keeps the first connection that is established. No probe is sent before the handshake.
+- [x] Encrypted Client Hello on both transports. The config travels in the profile, not in DNS; the public name is the server's own domain unless another one is set; a client whose config the server rejects reconnects without ECH.
+- [x] On TCP, a ClientHello with the shape of a desktop Chrome (uTLS): its cipher, group, and signature lists, GREASE values, an extension order shuffled per connection, and the first record in two TCP segments. The HTTP/2 session is a client of this project with the request headers a browser sends.
+- [x] The server's name is resolved over DNS-over-HTTPS through two public resolvers by address; the system resolver is the fallback; `lookup = "system"` asks for it alone. On iOS the lookup goes through Network Extension connections.
+- [x] Keepalives without a rhythm: the TCP ping interval is drawn from 12 to 28 seconds and the QUIC idle timeout from 25 to 50 seconds per connection.
+- [x] An optional second port (`alt_port`) and an optional port range (`MASQUE_HOP_PORTS`, `[server].hop_ports`): one drawn port per connection, the profile ports as the fallback.
+- [x] The server asks for the client certificate without naming the CA.
 
-- Existing profiles and certificates do not change. An existing v2.0.0 server can be replaced with the v2.1.0 binary without issuing new client bundles.
-- Older UDP clients, including v1.7.1, still connect to a v2.1.0 server over UDP.
-- v2.0.0 and v2.1.0 clients can connect to the v2.1.0 server over UDP and TCP. v2.1.0 clients can still use older servers over UDP; TCP requires a v2.0.0 or v2.1.0 server.
-- Linux amd64/arm64 server binaries, install.sh, gen-config.sh, SHA256SUMS, and Docker sources are included.
-- install.sh verifies SHA256SUMS and refuses to overwrite an existing CA, configuration, or service. It is a fresh-install path, not an in-place upgrade command.
-- masque-setup.exe is included in v2.1.0. With the Linux binary beside it, the Windows wizard deploys UDP and TCP, supports an optional second port, and displays a profile QR code.
-- Docker sources are in masque-docker-2.1.0.zip; image tag masque-vpn-server:2.1.0. Host networking, NET_ADMIN, and /dev/net/tun are required. No image tarball is attached.
+What this hides and what it does not is measured and described in [Censorship resistance](CENSORSHIP.md#what-the-network-sees).
 
-See the [v2.1.0 release notes](../../../releases/tag/v2.1.0) for files and deployment details.
+### Authentication and certificates
 
-## MTU observations and earlier experiment
+- [x] A private certificate authority per installation, with a name of its own. It signs the server certificate and one client certificate per device.
+- [x] On UDP a valid client certificate is required before any HTTP. On TCP the handshake asks for it, and a valid certificate plus a CONNECT-IP request opens the VPN; browsers and other connections receive a website.
+- [x] An optional public server certificate (Let's Encrypt and the like, kept where the ACME client renews it) with a cover site on the host, so that the server's address shows an ordinary website.
+- [x] Client certificates are issued one per device (`masque-client-N`); the server keeps an address per certificate and can block a client by name.
 
-The v2.0.0 experiment forced client MTU 1340 and did not expose manual transport or MTU controls. Those restrictions are historical, not the v2.1.0 interface.
+### Clients
 
-A phone-path sweep on 2026-10-11 found UDP usable at MTU 1280 and 1340, slow at 1359, and unusable at 1365 and 1369. TCP remained usable at every tested MTU and was fastest at 1280. These are observations from that tested path, not universal protocol rankings or a promise that TCP is always faster. See [benchmarks](benchmarks/) for supporting measurements.
+| Platform | Delivered |
+|---|---|
+| Android phone and TV | Two-phase connection setup, network-change reconnect without closing TUN, data-plane watch with redial, battery-optimization prompt (phone), optional kill switch, transport and MTU controls, day/month traffic statistics, paste import on TV. |
+| Windows | Service, GUI and MSI; Wintun; optional kill switch; sleep reconnect; the silence watch; transport and MTU controls; day/month traffic statistics. The same Go core as the other clients. |
+| iOS | Packet Tunnel client on TestFlight, with UDP and TCP. The silence watch with a 25-second limit. |
+| All | Several profiles per device with an active-profile picker; ping (the smoothed QUIC RTT on UDP, the last HTTP/2 ping on TCP). |
 
-## v2.2.0: delivered — 28 November 2026
+### Server and deployment
 
-Both committed items shipped in [v2.2.0](../../../releases/tag/v2.2.0).
-
-- [x] Multi-profile clients on every platform: store several imported profiles per device and choose which one Connect uses.
-  - Profiles are stored in per-profile directories (certificates plus a metadata file), and one active-profile pointer selects what Connect uses. Importing a profile that matches an existing server and certificate updates that entry instead of creating a duplicate.
-  - Existing single-profile installs migrate automatically on first launch of the updated client. The shared Go core is unchanged: it keeps receiving certificate paths.
-  - Android phone: a profile picker ahead of Connect. Android TV: a picker row in the existing D-pad layout; Connect stays the first control. Windows: a profile dropdown in the GUI plus service IPC commands to list, switch, and delete profiles. iOS: the picker lives in the host app; the Packet Tunnel extension reads the active profile from the shared app group.
-  - Switching to another profile while connected disconnects first, after a confirmation dialog. Transport, MTU, and kill switch remain global per-device settings in this release, and traffic statistics remain cumulative. This is client-side storage of already issued profiles; it does not change server-side issuance numbering (masque-client-N) or the bootstrap profile flow.
-- [x] masque-setup.exe fixes, already implemented on the working branch: the embedded install script downloads the [v2.1.0](../../../releases/tag/v2.1.0) server by default (it previously fell back to v2.0.0 when no Linux binary sat beside the EXE), and the wizard window and profile QR dialog fit smaller 14-inch displays. These changes ship in the v2.2 assets; the v2.1.0 release asset was replaced in November 2026.
-
-## Transport hardening: delivered in v2.3.0 — 5 December 2026
-
-Started on 3 December 2026 with a review of what other proxies do; shipped two days later. Verified on one Ubuntu server and three devices behind one home network, with packet captures on the server.
-
-- [x] ECH on both transports, with the config carried in profiles rather than DNS. The public name defaults to the server's domain, can be another domain of the same operator, and is never Cloudflare's. A profile without the key connects as before, and a client whose config the server rejects reconnects without ECH.
-- [x] QUIC version 2 first, version 1 one second later.
-- [x] No probe before the handshake: the signature datagrams from a fresh socket are gone, and Automatic starts QUIC at once and adds TCP after 1.2 s.
-- [x] A CA name per installation, and no CA name in the CertificateRequest on either transport.
-- [x] An optional public server certificate with a cover site: Let's Encrypt roots in `server/roots/`, certificate reload, and `tls.cover_proxy`.
-- [x] Reconnect after a silent drop: the Windows port gained the QUIC silence watch that Android has had since v2.1.2, and iOS now reconnects after 25 seconds without a packet from the server.
-
-Not done from the review of 3 December 2026 at that time: keepalive jitter, a TCP ClientHello that does not look like Go's, capsule padding, port hopping, and encrypted DNS for the server name. All but capsule padding shipped in v2.4.0 (next section). ECH hides the inner ClientHello only; the outer one still shows the public name, ALPN, and key shares. Running the server on 443 is a deployment choice, described in the [server guide](../server/README.md).
-
-Not verified in v2.3.0: the Windows reconnect after a real drop was tested by code review and unit test only, because the build with it was made after the last drop of the test day.
-
-## Transport masking: delivered in v2.4.0 — 30 December 2026
-
-The remaining items of the review of 3 December 2026. Tested by the project owner on Windows and Android against one server, and by end-to-end tests in the core; the iOS build is compiled by CI and distributed through TestFlight.
-
-- [x] A TCP handshake with the shape of a desktop Chrome: uTLS with the cipher, group, and signature lists and the shuffled extension order of Chrome 159, the first record in two TCP segments, and an HTTP/2 client of this project for the session. One extension of unidentified type that Chrome sends is left out.
-- [x] The server's name resolved over DNS-over-HTTPS through two public resolvers, with the system resolver as the fallback. On iOS the lookup goes through Network Extension TCP connections, because a socket opened by the extension is captured by its own tunnel.
-- [x] Keepalive jitter: the TCP ping interval from 12 to 28 seconds, the QUIC idle timeout from 25 to 50 seconds, drawn per connection.
-- [x] Port hopping: a redirected range on the server, and one drawn port per connection in the clients, with the profile ports as the fallback.
-- [x] The Windows client on the shared Go core; its own copy of the core is gone.
-- [x] Docker sources built against the current tree.
-
-Not done: capsule padding. The core's race detector could not be run on the development machine for this work (no C compiler there); CI builds and tests ran on every target.
+- [x] One Linux binary (amd64, arm64): QUIC and HTTP/2 listeners, address assignment, return-path demultiplexing, graceful shutdown, optional IPv6 pools and forwarding.
+- [x] `install.sh` for a fresh Ubuntu/Debian installation, with checksums and a refusal to overwrite an existing CA, configuration, or service. `gen-config.sh` and `issue-client.sh` for certificates and profiles, with QR display in the Windows helper.
+- [x] `masque-setup.exe`: installs or issues from Windows over SSH.
+- [x] Docker Compose sources (host networking, NET_ADMIN, /dev/net/tun). Sources only: no prebuilt image is published.
+- [x] Checksums and build attestations on every release.
 
 ## Planned work
 
-No committed release numbers or dates are assigned to the items below.
+No release numbers or dates are assigned to the items below.
 
-- [ ] Windows: before connecting, detect another VPN that already owns the default route. Ask whether to continue: another VPN is already connected, and continuing builds a tunnel inside a tunnel. Connect only after confirmation. Do not disconnect the other VPN. The Windows GUI is English, so the dialog copy should match that UI. If the user confirms, pin the MASQUE server bypass to the physical gateway. Checked before `CreateTUN`
+- [ ] Windows: before connecting, detect another VPN that already owns the default route and ask whether to continue (the dialog in English, like the rest of the GUI). Do not disconnect the other VPN. If the user confirms, pin the MASQUE server bypass to the physical gateway.
+- [ ] Sign the Windows binaries and MSI with a code-signing certificate. Without a signature SmartScreen warns about an unknown publisher, and a quiet install can be blocked by policy.
+- [ ] Find out why the Windows service log (`%ProgramData%\MASQUE\masque-svc.log`) has received no entries since 7 November 2026. A client-side record of each reconnect is needed to diagnose drops.
+- [ ] User-selected app exclusions on Android phone (`VpnService.Builder.addDisallowedApplication`), applied on the next Connect. Android TV is not included; excluded apps are outside the tunnel and its kill switch.
+- [ ] Capsule padding on the TCP transport: the first record is already split in two segments, the capsules themselves are not padded.
+- [ ] The setup helper does not deploy the port range; it is set through `install.sh` or by hand.
+- [ ] A prebuilt Docker image.
+- [ ] More troubleshooting pages and platform-specific FAQs.
 
-- [ ] Sign the Windows binaries and MSI with a code-signing certificate. Without a signature SmartScreen shows its warning for an unknown publisher, and a quiet install can be blocked by policy.
+## Decisions and limits
 
-- [ ] Find out why the Windows service log (`%ProgramData%\MASQUE\masque-svc.log`) stopped receiving entries after 7 November 2026; a client-side record of each reconnect is needed to diagnose drops like those of 5 December.
-
-- [ ] Expand troubleshooting documentation and platform-specific FAQs. The stale release-status and transport descriptions were removed in the November documentation pass across the repository guides and Wiki; keep new pages consistent at each release.
-
-- [ ] Add user-selected app exclusions on Android phone using VpnService.Builder.addDisallowedApplication. The MASQUE package itself remains excluded. Apply changes on the next Connect. Android TV is not included; excluded apps are outside the tunnel and its kill switch.
-
-
-## Delivered foundation
-
-This is a capability summary, not a second changelog.
-
-| Area | Delivered capabilities |
-|---|---|
-| Core tunnel | HTTP/3 CONNECT-IP over QUIC/UDP, HTTP/2 CONNECT-IP over TCP, private-CA client authentication, and a shared Go client core. |
-| Server | Config/certificate generator, systemd/NAT setup, multi-client return-path demultiplexing, sticky addresses by client certificate CN, graceful shutdown, optional IPv6 pools/forwarding, and a TCP website for unauthenticated/non-VPN connections. |
-| Profiles | Multi-profile storage with an active-profile picker on Android phone/TV, Windows, and iOS; per-profile directories, re-import updates in place, automatic migration of pre-2.2 single-profile installs; global transport/MTU/kill-switch settings. Delivered in v2.2.0. |
-| Android and TV | Server-assigned addresses, two-phase connection setup, TV flavor and paste import, network-change reconnect without closing TUN, tunnel data-plane watch with redial, battery-exemption prompt on phones, optional kill switch, IPv6 handling, transport/MTU controls, and day/month traffic statistics. |
-| Windows | Service + GUI + MSI, Wintun, optional kill switch, IPv6 tunnel routes, immediate QUIC session closure on Disconnect, sleep-reconnect rebuild, the QUIC silence watch since v2.3.0, transport/MTU controls, and day/month traffic statistics. |
-| Connectivity | QUIC keepalive, optional dual-port QUIC dialing, IPv6 QUIC transport, TCP CONNECT-IP, documented alternate-port redirects, since v2.3.0 ECH on both transports with QUIC version 2 first, and since v2.4.0 a browser-shaped TCP handshake, DNS-over-HTTPS for the server's name, jittered keepalives, and an optional port range. |
-| Operations | Windows VPS installer with certificate issuance/revocation, UDP/TCP deployment and profile QR display; server CN denylist; install.sh; checksums/attestations; Docker/Compose sources. |
-| User interface | Android/Windows icons, version display, QUIC RTT display, and TCP-session ping in the Android/TV/Windows clients. |
-| iOS | Public TestFlight distribution with a Packet Tunnel client and shared Go core.  |
-
-The initial public v1.0 release shipped on 14 August 2026. Detailed version-by-version changes belong in the [changelog](../CHANGELOG.md).
+- An address that is blocked outright cannot be reached by any transport: the answer is a fresh address or the port range, not another protocol trick.
+- The project sends no active attacks against censorship equipment and uses no trick that depends on a bug in one censor.
+- In-tunnel DNS is plaintext and visible to the VPS operator. DNS-over-HTTPS is used for the server's name only. DoH or DoT inside the tunnel is not planned.
+- The kill switch is an application-level feature and depends on the service staying alive; OS-level always-on VPN is separate.
+- GUI certificate management beyond the Windows setup helper, numbered-profile renaming, and multi-hop chaining are not planned.
 
 ## Dependency policy
 
 quic-go and connect-ip-go versions are pinned deliberately. Their APIs and release schedules do not always move together. Dependency upgrades require end-to-end testing across the affected clients and server before adoption; historical upgrade tasks are not future release commitments.
 
-## Out of scope for now
+## Measurements
 
-- Additional numbered-profile UI or rename work. Issuance already writes masque-client-N.profile.masque with CN masque-client-N; revocation uses that index. Bootstrap remains profile.masque.
-- DoH/DoT inside the tunnel. This is a self-hosted VPS model; plaintext DNS carried inside the tunnel is visible to the VPS operator by design, rather than to the local ISP on the client-to-VPS path.
-- GUI certificate management beyond the Windows VPS installer. Credentials are generated and distributed out of band.
-- Multi-hop or chained proxy support.
+MTU observations from the network paths that were tested are in [benchmarks](benchmarks/). They describe those paths, not every deployment.
