@@ -4,19 +4,21 @@ MASQUE VPN is a self-hosted VPN using MASQUE CONNECT-IP with client-certificate 
 
 Current GitHub Latest: [v2.4.0](https://github.com/Next1971/masque-vpn/releases/tag/v2.4.0): the server, Docker sources, Android phone, Android TV, Windows, and the `masque-setup.exe` helper. iOS is [2.4.0 on TestFlight](https://testflight.apple.com/join/x52N41V1). No IPA is attached to GitHub Releases.
 
-## What changed in v2.1.3 (clients)
+## What changed in v2.4.0
 
-- Android phone: Connect no longer freezes on filtered mobile data (whitelist).
-- Android TV: that fix plus the earlier on-screen Connect button and keep-alive after sleep.
-- Windows: reconnect after sleep; MSI updates the running service; version shown in the window.
+- **The TCP transport looks like a browser:** a ClientHello with the shape of a desktop Chrome, sent in two TCP segments.
+- **The server's name is resolved over DNS-over-HTTPS**, so the network's own resolver does not see it.
+- **Keepalives do not keep a rhythm:** the ping interval and the silence limits are drawn at random per connection.
+- **Port range (optional):** the server can redirect a whole range to its port, and every connection picks its own port from it.
+- Server and Docker sources are in this release again; the Windows client runs the same Go core as the other clients.
 
-## What changed in v2.1.0 (server, still current)
+## What changed in v2.3.0
 
-- HTTP/3 CONNECT-IP over QUIC/UDP remains the normal transport.
-- HTTP/2 CONNECT-IP over TCP uses the same port number. A valid client certificate and a CONNECT-IP request are required for VPN access.
-- A browser or a TCP connection without a valid client certificate receives an HTML page, not a VPN tunnel. The private-CA server certificate produces a browser warning. UDP does not serve a website.
-- Android, Android TV, and Windows offer Automatic / UDP only / TCP only, configurable MTU (default 1340), kill switch (off by default), day/month traffic statistics, and ping on TCP sessions.
-- iOS 2.1.1 on TestFlight does UDP and TCP. It is not part of the v2.1.3 GitHub client drop.
+- **Encrypted Client Hello (ECH)** on both transports, with the config carried in profiles rather than DNS.
+- **QUIC version 2 first**, and no probe before the handshake.
+- **A CA name per installation**, and no CA name in the handshake.
+- **An optional public server certificate with a cover site.**
+- **Windows and iOS reconnect by themselves** after a dropped connection.
 
 ## Start here
 
@@ -27,7 +29,7 @@ Current GitHub Latest: [v2.4.0](https://github.com/Next1971/masque-vpn/releases/
 
 ## Compatibility and upgrades
 
-Profiles and certificates do not change. v2.1.3 clients use the v2.1.0 server. Older UDP clients, including v1.7.1, still work with that server over UDP. TCP requires a v2.0.0 or v2.1.0 server. iOS 2.1.1 on TestFlight uses the same server over UDP or TCP.
+Profiles and certificates do not change. The v2.4.0 clients use the v2.4.0 server, and connect to servers from v2.0.0 on over UDP and TCP. Older UDP clients, including v1.7.1, still work with that server over UDP. iOS 2.4.0 on TestFlight uses the same server over UDP or TCP.
 
 install.sh is a fresh-install path and refuses to overwrite an existing CA, configuration, or service. Read the server documentation before upgrading; do not regenerate the CA just to update the server binary.
 
@@ -47,7 +49,7 @@ Exact commands, supported options, and configuration formats are maintained besi
 ## Wiki navigation
 
 - [[Getting Started]] — prerequisites and links to current installation instructions.
-- [[Architecture]] — transport and authentication concepts; consult v2.1.0 release notes for current TCP behavior.
+- [[Architecture]] — transport and authentication concepts.
 - [[Troubleshooting]] — reachability, certificates, logs, and client checks.
 - [[MTU Testing]] — network-path testing and MTU observations.
 - [[Security Model]] — trust boundaries, credentials, and operator responsibilities.
