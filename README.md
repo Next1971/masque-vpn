@@ -20,7 +20,6 @@ Open source: the server runs on a VPS you control. Security reports go through t
   <img src="docs/screenshots/masque2.jpg" alt="MASQUE VPN Windows client: connected" width="32%">
   <img src="docs/screenshots/masque3.jpg" alt="MASQUE VPN Windows client: settings" width="32%">
 </p>
-
 The Windows client is a GUI application: disconnected, connected, and settings.
 
 ## Platform guides
