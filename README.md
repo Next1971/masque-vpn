@@ -99,7 +99,7 @@ install.sh is for a new server installation: it verifies SHA256SUMS and refuses 
 
 ## Code signing
 
-The Windows binaries and the MSI are not Authenticode-signed, so Windows may show an "unknown publisher" warning. A free SignPath Foundation certificate was requested and declined for now; the project may reapply later. Verify downloads against `SHA256SUMS` from the release. See the [code signing status](CODE_SIGNING.md).
+The Windows binaries and the MSI are not Authenticode-signed, so Windows may show an "unknown publisher" warning. Verify downloads against `SHA256SUMS` from the release. See the [code signing status](CODE_SIGNING.md).
 
 ## Security and limitations
 
