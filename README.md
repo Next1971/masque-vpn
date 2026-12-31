@@ -9,6 +9,10 @@ Clients: Android, Android TV, Windows, and iOS 2.4.1 via TestFlight. No IPA is a
 
 Open source: the server runs on a VPS you control. Security reports go through the [security policy](SECURITY.md).
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See the [code signing policy](CODE_SIGNING.md). Signing is not active yet: the application to SignPath Foundation is pending.
+
 ## Current release: v2.4.1
 
 [Download v2.4.1](../../releases/tag/v2.4.1) · [Latest release](../../releases/latest) · [Changelog](CHANGELOG.md)
