@@ -97,9 +97,9 @@ v2.4.1 attaches the server binaries, `install.sh`, `gen-config.sh`, the Docker s
 
 install.sh is for a new server installation: it verifies SHA256SUMS and refuses to replace an existing CA, configuration, or service. Do not treat it as an in-place upgrade command. Follow the [server guide](server/README.md) for deployment details.
 
-## Code signing policy
+## Code signing
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See the [code signing policy](CODE_SIGNING.md). Signing is not active yet: the application to SignPath Foundation is pending.
+The Windows binaries and the MSI are not Authenticode-signed, so Windows may show an "unknown publisher" warning. A free SignPath Foundation certificate was requested and declined for now; the project may reapply later. Verify downloads against `SHA256SUMS` from the release. See the [code signing status](CODE_SIGNING.md).
 
 ## Security and limitations
 

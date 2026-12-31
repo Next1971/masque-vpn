@@ -1,24 +1,12 @@
-# Code signing policy
+# Code signing
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Status: the Windows binaries and `masque.msi` are not Authenticode-signed, so Windows may show an "unknown publisher" or SmartScreen warning. A free certificate from the SignPath Foundation was requested and declined for now because the project does not yet have enough public visibility. The project may reapply later.
 
-Status: signing is not active yet; the application to SignPath Foundation is pending. Until it is approved, the Windows MSI is not Authenticode-signed.
+## How to verify a download
 
-## What is signed
-
-Windows binaries built from this repository by GitHub Actions: `masque-svc.exe`, `masque-gui.exe`, `vpn-client.exe`, `masque-setup.exe` and `masque.msi`. Third-party files (`wintun.dll`) are not re-signed. Android, iOS and Linux artifacts are not covered by this policy.
-
-## How signing works
-
-- Signed files are built only by GitHub Actions from a release tag of this repository.
-- The workflow uploads the unsigned artifacts; SignPath fetches them from that run and verifies the origin.
-- Every signing request requires manual approval by the approver.
-- Releases also carry `SHA256SUMS` and GitHub build provenance attestations.
-
-## Team roles
-
-- Author, reviewer and signing approver: [Next1971](https://github.com/Next1971) (sole maintainer).
-- Multi-factor authentication is enabled for the GitHub and SignPath accounts.
+- Each release carries `SHA256SUMS`; compare the hash of the file you downloaded with it.
+- Release artifacts built by GitHub Actions carry GitHub build provenance attestations.
+- Third-party files (`wintun.dll`) keep their upstream signature.
 
 ## Privacy
 
