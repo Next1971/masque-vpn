@@ -16,11 +16,10 @@ Open source: the server runs on a VPS you control. Security reports go through t
 3. **Client:** install the app for your platform and import the profile → [Android](android/README.md) / [Android TV](android/README.md) / [Windows](windows/README.md) / [iOS](ios/README.md)
 
 <p>
-  <img src="docs/screenshots/masque1.jpg" alt="MASQUE VPN Windows client: disconnected" width="32%">
   <img src="docs/screenshots/masque2.jpg" alt="MASQUE VPN Windows client: connected" width="32%">
   <img src="docs/screenshots/masque3.jpg" alt="MASQUE VPN Windows client: settings" width="32%">
 </p>
-The Windows client is a GUI application: disconnected, connected, and settings.
+The Windows client is a GUI application: connected, and settings.
 
 ## Platform guides
 
