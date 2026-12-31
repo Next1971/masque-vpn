@@ -9,9 +9,55 @@ Clients: Android, Android TV, Windows, and iOS 2.4.1 via TestFlight. No IPA is a
 
 Open source: the server runs on a VPS you control. Security reports go through the [security policy](SECURITY.md).
 
-## Code signing policy
+## Quick start
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See the [code signing policy](CODE_SIGNING.md). Signing is not active yet: the application to SignPath Foundation is pending.
+1. **Server:** run `install.sh` on a Linux VPS (or follow the manual guide) → [server/README.md](server/README.md)
+2. **Profile:** `gen-config.sh` creates one `profile.masque` per device → [client configurations](docs/CLIENTS.md)
+3. **Client:** install the app for your platform and import the profile → [Android](android/README.md) / [Android TV](android/README.md) / [Windows](windows/README.md) / [iOS](ios/README.md)
+
+<p>
+  <img src="docs/screenshots/masque1.jpg" alt="MASQUE VPN Windows client: disconnected" width="32%">
+  <img src="docs/screenshots/masque2.jpg" alt="MASQUE VPN Windows client: connected" width="32%">
+  <img src="docs/screenshots/masque3.jpg" alt="MASQUE VPN Windows client: settings" width="32%">
+</p>
+
+The Windows client is a GUI application: disconnected, connected, and settings.
+
+## Platform guides
+
+Generate a separate profile.masque bundle for each device; see [issuing client configurations](docs/CLIENTS.md). Transfer profiles privately.
+
+| Platform | Start here |
+|---|---|
+| Android | Install the v2.4.1 phone APK, import the profile, grant VPN permission, connect. [Android guide](android/README.md) |
+| Android TV | Install the v2.4.1 TV APK. Clipboard/paste-text import is available. [Android guide](android/README.md) |
+| Windows | Install the v2.4.1 MSI (one UAC prompt). It replaces the previous service automatically. Open MASQUE VPN, import the profile, connect. Daily use does not require administrator privileges; closing the window leaves the tunnel running. The MSI is not Authenticode-signed. [Windows guide](windows/README.md) |
+| iOS | Install iOS 2.4.1 through [TestFlight](https://testflight.apple.com/join/x52N41V1), then import a device-specific profile. [iOS guide](ios/README.md) |
+
+<details>
+<summary>Server: manual installation in short</summary>
+
+Download `vpn-server-linux-amd64` or `vpn-server-linux-arm64` from [v2.4.1](../../releases/tag/v2.4.1) and check it against `SHA256SUMS`. Then, from `server/scripts/`:
+
+```bash
+./gen-config.sh --host vpn.example.com --ip 203.0.113.10 --clients 1
+```
+
+Replace the example host and IP. Keep `ca.key` secret and backed up. Copy the generated files to `/opt/masque/`, install `server/systemd/masque.service`, and start it with `systemctl enable --now masque.service`. Allow the configured port for both UDP and TCP in the host firewall and the cloud security group. Review every privileged command first; the full steps are in the [server guide](server/README.md).
+
+</details>
+
+<details>
+<summary>Server: Docker in short</summary>
+
+Use a Linux host with Docker Engine; host networking, NET_ADMIN, and /dev/net/tun are required. After generating the configuration with `gen-config.sh`, copy `config.server.toml`, `server.crt`, `server.key`, and `ca.crt` to `server/data/` as described in the [Docker guide](server/README.md#docker), then:
+
+```bash
+docker compose -f server/docker-compose.yml up -d --build
+docker logs -f masque
+```
+
+</details>
 
 ## Current release: v2.4.1
 
@@ -53,16 +99,9 @@ v2.4.1 attaches the server binaries, `install.sh`, `gen-config.sh`, the Docker s
 
 install.sh is for a new server installation: it verifies SHA256SUMS and refuses to replace an existing CA, configuration, or service. Do not treat it as an in-place upgrade command. Follow the [server guide](server/README.md) for deployment details.
 
-## Connect a device
+## Code signing policy
 
-Generate a separate profile.masque bundle for each device; see [issuing client configurations](docs/CLIENTS.md). Transfer profiles privately.
-
-| Platform | Start here |
-|---|---|
-| Android | Install the v2.4.1 phone APK, import the profile, grant VPN permission, connect. [Android guide](android/README.md) |
-| Android TV | Install the v2.4.1 TV APK. Clipboard/paste-text import is available. [Android guide](android/README.md) |
-| Windows | Install the v2.4.1 MSI (one UAC prompt). It replaces the previous service automatically. Open MASQUE VPN, import the profile, connect. Daily use does not require administrator privileges; closing the window leaves the tunnel running. The MSI is not Authenticode-signed. [Windows guide](windows/README.md) |
-| iOS | Install iOS 2.4.1 through [TestFlight](https://testflight.apple.com/join/x52N41V1), then import a device-specific profile. [iOS guide](ios/README.md) |
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See the [code signing policy](CODE_SIGNING.md). Signing is not active yet: the application to SignPath Foundation is pending.
 
 ## Security and limitations
 
